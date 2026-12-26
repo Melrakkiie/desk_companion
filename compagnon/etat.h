@@ -24,6 +24,8 @@ const unsigned long OUBLI_SESSION_MS = 12UL * 60 * 60 * 1000;
 // toutes les Sessions et son point de retour devient Endormi.
 const unsigned long DELAI_SOMMEIL_MS = 2UL * 60 * 1000;
 const unsigned long ANTI_REBOND_MS = 50;  // Bouton : changements de niveau ignorés après un changement accepté
+const unsigned long APPUI_LONG_MS = 1000;          // Bouton musique gardé enfoncé : Rappel climat
+const unsigned long DUREE_RAPPEL_CLIMAT_MS = 3000;
 const unsigned long PERIODE_ANIM_MS = 33;    // redessin périodique (~30 images/s)
 // Clignement du Repos : un par cycle, à un instant irrégulier du cycle.
 const unsigned long PERIODE_CLIGNEMENT_MS = 4000;
@@ -95,7 +97,8 @@ enum Expression {
   EXPR_TRAVAILLE,   // Rappel Claude d'une Session qui travaille : jamais issue d'un Événement
   EXPR_ENDORMI,     // point de retour pendant le Sommeil : jamais issue d'un Événement
   EXPR_VIDEO,       // video : temporaire, sans Son, durée de l'Expression musique
-  EXPR_VOLUME       // Rappel volume : jamais issue d'un Événement
+  EXPR_VOLUME,      // Rappel volume : jamais issue d'un Événement
+  EXPR_CLIMAT       // Rappel climat éveillé, dessiné comme le Repos (endormi : EXPR_ENDORMI)
 };
 
 struct EtatCourant {
@@ -150,6 +153,7 @@ bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte = true);
 // Bouton : à appeler à chaque tour de loop() avec le niveau brut (vrai = enfoncé) et l'heure.
 // Anti-rebond et front d'appui sont ici. L'enfoncement montre un Rappel (musique du Morceau
 // courant ou vidéo de la Vidéo courante, sinon silence) ; un bouton maintenu ou qui rebondit n'en montre qu'un seul.
+// Gardé enfoncé APPUI_LONG_MS sans que ce Rappel soit interrompu : le Rappel climat le remplace.
 // Renvoie vrai si l'affichage change.
 bool etatBouton(bool enfonce, unsigned long maintenantMs);
 

@@ -10,6 +10,8 @@ static EtatCourant etat;  // l'Expression courante, que le Rappel recouvre sans 
 // courant ou la Vidéo courante (voir GLOSSARY.md).
 static EtatCourant rappel;
 static bool rappelActif = false;
+// Le Rappel en cours est né d'un appui sur le Bouton musique qui peut encore devenir un appui long.
+static bool appuiLongPossible = false;
 static EtatCourant lecture;
 static bool lectureConnue = false;
 static bool lectureEnPause = false;  // connue mais plus courante (music_stop)
@@ -25,6 +27,7 @@ static void poserRappel(unsigned long maintenantMs) {
   rappel.temporaire = true;
   rappel.debutMs = maintenantMs;
   rappelActif = true;
+  appuiLongPossible = false;  // tout autre Rappel abandonne l'appui long
 }
 
 // Potentiomètre : lecture brute 0-4095, Volume par paliers de 10 (0 = muet, 100 = plein).
@@ -275,6 +278,7 @@ void etatInit(bool boutonMusiqueEnfonceAuDemarrage, bool boutonClaudeEnfonceAuDe
   repos();
   sonCourant = SON_AUCUN;
   rappelActif = false;
+  appuiLongPossible = false;
   lectureConnue = false;
   lectureEnPause = false;
 jeuConnu = false;
@@ -468,6 +472,10 @@ bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte) {
       if (s.utilisee) oublierSession(s, maintenantMs);
     if (!etat.temporaire && etat.expression != EXPR_ENDORMI) retour(maintenantMs);  // une Expression temporaire finit sa durée
     if (etat.expression != expressionAvantSommeil) visible = !rappelActif;
+    if (rappelActif && rappel.expression == EXPR_CLIMAT) {  // Boule s'endort aussi sous le Rappel climat
+      rappel.expression = EXPR_ENDORMI;
+      visible = true;
+    }
   }
   if (rappelActif && maintenantMs - rappel.debutMs >= rappel.dureeMs) {
     rappelActif = false;
@@ -480,8 +488,22 @@ bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte) {
   return visible;
 }
 
+static void poserRappelClimat(unsigned long maintenantMs) {
+  rappel.expression = endormi ? EXPR_ENDORMI : EXPR_CLIMAT;
+  etatVersCp437("pas de capteur", rappel.texte, TEXTE_MAX + 1);
+  rappel.ligne2[0] = '\0';
+  rappel.dureeMs = DUREE_RAPPEL_CLIMAT_MS;
+  poserRappel(maintenantMs);
+}
+
 bool etatBouton(bool enfonce, unsigned long maintenantMs) {
-  if (!frontAppui(boutonMusique, enfonce, maintenantMs)) return false;
+  if (!frontAppui(boutonMusique, enfonce, maintenantMs)) {
+    // Appui long : toujours enfoncé, et le Rappel de cet appui n'a été ni fini ni remplacé.
+    if (!appuiLongPossible || !rappelActif || !boutonMusique.enfonce ||
+        maintenantMs - boutonMusique.changementMs < APPUI_LONG_MS) return false;
+    poserRappelClimat(maintenantMs);
+    return true;
+  }
 
   oublierSiPerime(maintenantMs);
   if (lectureConnue && !lectureEnPause) {
@@ -493,6 +515,7 @@ bool etatBouton(bool enfonce, unsigned long maintenantMs) {
     rappel.dureeMs = DUREE_SILENCE_MS;
   }
   poserRappel(maintenantMs);
+  appuiLongPossible = true;
   return true;
 }
 
