@@ -35,16 +35,29 @@ static void poserRappel(unsigned long maintenantMs) {
 static bool climatConnu = false;
 static float temperatureClimat = 0, humiditeClimat = 0;
 static unsigned long mesureMs = 0;
+static Temperature classeTemperature = TEMPERATURE_NORMALE;
 
 static void oublierClimatSiPerime(unsigned long maintenantMs) {
   if (climatConnu && maintenantMs - mesureMs >= PERTE_CLIMAT_MS) climatConnu = false;
 }
+
+// Entre le seuil de début et le seuil de fin, le classement précédent est gardé.
+static void classerTemperature() {
+  if (temperatureClimat <= FROID_DEBUT_C) classeTemperature = TEMPERATURE_FROIDE;
+  else if (temperatureClimat >= CHAUD_DEBUT_C) classeTemperature = TEMPERATURE_CHAUDE;
+  else if ((classeTemperature == TEMPERATURE_FROIDE && temperatureClimat >= FROID_FIN_C) ||
+           (classeTemperature == TEMPERATURE_CHAUDE && temperatureClimat <= CHAUD_FIN_C))
+    classeTemperature = TEMPERATURE_NORMALE;
+}
+
+Temperature etatTemperature() { return classeTemperature; }
 
 void etatMesure(float temperature, float humidite, unsigned long maintenantMs) {
   temperatureClimat = temperature + CORRECTION_TEMPERATURE_C;
   humiditeClimat = humidite;
   mesureMs = maintenantMs;
   climatConnu = true;
+  classerTemperature();
 }
 
 // Potentiomètre : lecture brute 0-4095, Volume par paliers de 10 (0 = muet, 100 = plein).
@@ -308,6 +321,7 @@ void etatInit(bool boutonMusiqueEnfonceAuDemarrage, bool boutonClaudeEnfonceAuDe
   rappelActif = false;
   appuiLongPossible = false;
   climatConnu = false;
+  classeTemperature = TEMPERATURE_NORMALE;
   lectureClimatTentee = false;
   lectureConnue = false;
   lectureEnPause = false;
