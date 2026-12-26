@@ -1,4 +1,5 @@
 #include "etat.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,6 +29,22 @@ static void poserRappel(unsigned long maintenantMs) {
   rappel.debutMs = maintenantMs;
   rappelActif = true;
   appuiLongPossible = false;  // tout autre Rappel abandonne l'appui long
+}
+
+// Climat : la dernière mesure valide, température corrigée.
+static bool climatConnu = false;
+static float temperatureClimat = 0, humiditeClimat = 0;
+static unsigned long mesureMs = 0;
+
+static void oublierClimatSiPerime(unsigned long maintenantMs) {
+  if (climatConnu && maintenantMs - mesureMs >= PERTE_CLIMAT_MS) climatConnu = false;
+}
+
+void etatMesure(float temperature, float humidite, unsigned long maintenantMs) {
+  temperatureClimat = temperature + CORRECTION_TEMPERATURE_C;
+  humiditeClimat = humidite;
+  mesureMs = maintenantMs;
+  climatConnu = true;
 }
 
 // Potentiomètre : lecture brute 0-4095, Volume par paliers de 10 (0 = muet, 100 = plein).
@@ -279,6 +296,7 @@ void etatInit(bool boutonMusiqueEnfonceAuDemarrage, bool boutonClaudeEnfonceAuDe
   sonCourant = SON_AUCUN;
   rappelActif = false;
   appuiLongPossible = false;
+  climatConnu = false;
   lectureConnue = false;
   lectureEnPause = false;
 jeuConnu = false;
@@ -448,6 +466,7 @@ bool etatRecevoir(TypeEvenement type, const char* texte, unsigned long maintenan
 
 bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte) {
   oublierSiPerime(maintenantMs);
+  oublierClimatSiPerime(maintenantMs);
   bool visible = false;
   // Sans Wi-Fi le Compagnon n'entend rien : pas de Sommeil, et le compte repart au retour du Wi-Fi.
   if (!wifiConnecte || !wifiPrecedent) dernierEvenementMs = maintenantMs;
@@ -490,7 +509,12 @@ bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte) {
 
 static void poserRappelClimat(unsigned long maintenantMs) {
   rappel.expression = endormi ? EXPR_ENDORMI : EXPR_CLIMAT;
-  etatVersCp437("pas de capteur", rappel.texte, TEXTE_MAX + 1);
+  oublierClimatSiPerime(maintenantMs);
+  if (climatConnu)  // 0xF8 = « ° » en CP437
+    snprintf(rappel.texte, sizeof(rappel.texte), "%ld\xF8" "C   %ld %%", lroundf(temperatureClimat),
+             lroundf(humiditeClimat));
+  else
+    etatVersCp437("pas de capteur", rappel.texte, TEXTE_MAX + 1);
   rappel.ligne2[0] = '\0';
   rappel.dureeMs = DUREE_RAPPEL_CLIMAT_MS;
   poserRappel(maintenantMs);
