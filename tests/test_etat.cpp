@@ -1802,7 +1802,23 @@ static void test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de
   assert(etatTemperature() == TEMPERATURE_NORMALE);
 }
 
+static void test_tremblement_de_temps_en_temps() {
+  const unsigned long C = PERIODE_TREMBLEMENT_MS;
+  assert(etatTremblement(0) == 0);
+  assert(etatTremblement(TREMBLEMENT_DEBUT_MS - 1) == 0);
+  int gauche = 0, droite = 0;
+  for (unsigned long t = TREMBLEMENT_DEBUT_MS; t < TREMBLEMENT_DEBUT_MS + DUREE_TREMBLEMENT_MS; t++) {
+    int dx = etatTremblement(t);
+    assert(dx == -1 || dx == 1);
+    assert(etatTremblement(t + C) != 0);  // recommence à chaque cycle
+    if (dx < 0) gauche++; else droite++;
+  }
+  assert(gauche > 0 && droite > 0);
+  assert(etatTremblement(TREMBLEMENT_DEBUT_MS + DUREE_TREMBLEMENT_MS) == 0);
+}
+
 int main() {
+  test_tremblement_de_temps_en_temps();
   test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de_la();
   test_froid_de_18_a_20_degres();
   test_chaud_de_27_a_25_degres();

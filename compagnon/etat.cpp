@@ -637,6 +637,12 @@ bool etatYeuxFermes(unsigned long maintenantMs) {
   return dansCycle >= debut && dansCycle < debut + DUREE_CLIGNEMENT_MS;
 }
 
+int etatTremblement(unsigned long maintenantMs) {
+  unsigned long dansCycle = maintenantMs % PERIODE_TREMBLEMENT_MS;
+  if (dansCycle < TREMBLEMENT_DEBUT_MS || dansCycle >= TREMBLEMENT_DEBUT_MS + DUREE_TREMBLEMENT_MS) return 0;
+  return (dansCycle / PAS_TREMBLEMENT_MS) % 2 ? 1 : -1;
+}
+
 int etatPushFlecheY(unsigned long tempsEcouleMs) {
   int course = ZONE_VISAGE_HAUTEUR - PUSH_FLECHE_HAUTEUR;  // du bas (course) au haut (0)
   int fait = (int)(tempsEcouleMs % PUSH_CYCLE_MS * course / PUSH_CYCLE_MS);
