@@ -42,6 +42,7 @@ static void oublierClimatSiPerime(unsigned long maintenantMs) {
   if (!climatConnu || maintenantMs - mesureMs < PERTE_CLIMAT_MS) return;
   climatConnu = false;
   classeTemperature = TEMPERATURE_NORMALE;
+  classeHumidite = HUMIDITE_NORMALE;
 }
 
 // Entre le seuil de début et le seuil de fin, le classement précédent est gardé.
@@ -336,6 +337,7 @@ void etatInit(bool boutonMusiqueEnfonceAuDemarrage, bool boutonClaudeEnfonceAuDe
   appuiLongPossible = false;
   climatConnu = false;
   classeTemperature = TEMPERATURE_NORMALE;
+  classeHumidite = HUMIDITE_NORMALE;
   lectureClimatTentee = false;
   lectureConnue = false;
   lectureEnPause = false;

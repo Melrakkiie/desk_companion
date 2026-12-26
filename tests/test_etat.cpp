@@ -1851,10 +1851,42 @@ static void test_humidite_d_un_extreme_a_l_autre() {
   assert(apres_humidite(20) == HUMIDITE_SECHE);
 }
 
+static void test_cumuls_de_temperature_et_d_humidite() {
+  etatInit();
+  const struct { float temperature, humidite; Temperature t; Humidite h; } cas[] = {
+      {15, 20, TEMPERATURE_FROIDE, HUMIDITE_SECHE},
+      {15, 80, TEMPERATURE_FROIDE, HUMIDITE_HUMIDE},
+      {30, 20, TEMPERATURE_CHAUDE, HUMIDITE_SECHE},
+      {30, 80, TEMPERATURE_CHAUDE, HUMIDITE_HUMIDE},
+      {22, 80, TEMPERATURE_NORMALE, HUMIDITE_HUMIDE},  // chacune change sans l'autre
+      {30, 50, TEMPERATURE_CHAUDE, HUMIDITE_NORMALE},
+  };
+  for (auto& c : cas) {
+    etatMesure(c.temperature, c.humidite, 0);
+    assert(etatTemperature() == c.t && etatHumidite() == c.h);
+  }
+}
+
+static void test_humidite_normale_sans_climat_et_la_mesure_suivante_repart_de_la() {
+  etatInit();
+  etatMesure(22, 80, 1000);
+  etatMiseAJour(1000 + PERTE_CLIMAT_MS - 1);
+  assert(etatHumidite() == HUMIDITE_HUMIDE);
+  etatMiseAJour(1000 + PERTE_CLIMAT_MS);
+  assert(etatHumidite() == HUMIDITE_NORMALE);
+  etatMesure(22, 67, 1000 + PERTE_CLIMAT_MS + 5000);  // entre les deux seuils : ne redevient pas humide
+  assert(etatHumidite() == HUMIDITE_NORMALE);
+  etatMesure(22, 80, 1000 + PERTE_CLIMAT_MS + 10000);
+  etatInit();
+  assert(etatHumidite() == HUMIDITE_NORMALE);
+}
+
 int main() {
   test_sec_de_30_a_35_pour_cent();
   test_humide_de_70_a_65_pour_cent();
   test_humidite_d_un_extreme_a_l_autre();
+  test_cumuls_de_temperature_et_d_humidite();
+  test_humidite_normale_sans_climat_et_la_mesure_suivante_repart_de_la();
   test_tremblement_de_temps_en_temps();
   test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de_la();
   test_froid_de_18_a_20_degres();
