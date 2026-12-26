@@ -36,11 +36,13 @@ static bool climatConnu = false;
 static float temperatureClimat = 0, humiditeClimat = 0;
 static unsigned long mesureMs = 0;
 static Temperature classeTemperature = TEMPERATURE_NORMALE;
+static Humidite classeHumidite = HUMIDITE_NORMALE;
 
 static void oublierClimatSiPerime(unsigned long maintenantMs) {
   if (!climatConnu || maintenantMs - mesureMs < PERTE_CLIMAT_MS) return;
   climatConnu = false;
   classeTemperature = TEMPERATURE_NORMALE;
+  classeHumidite = HUMIDITE_NORMALE;
 }
 
 // Entre le seuil de début et le seuil de fin, le classement précédent est gardé.
@@ -54,12 +56,23 @@ static void classerTemperature() {
 
 Temperature etatTemperature() { return classeTemperature; }
 
+static void classerHumidite() {
+  if (humiditeClimat <= SEC_DEBUT_PCT) classeHumidite = HUMIDITE_SECHE;
+  else if (humiditeClimat >= HUMIDE_DEBUT_PCT) classeHumidite = HUMIDITE_HUMIDE;
+  else if ((classeHumidite == HUMIDITE_SECHE && humiditeClimat >= SEC_FIN_PCT) ||
+           (classeHumidite == HUMIDITE_HUMIDE && humiditeClimat <= HUMIDE_FIN_PCT))
+    classeHumidite = HUMIDITE_NORMALE;
+}
+
+Humidite etatHumidite() { return classeHumidite; }
+
 void etatMesure(float temperature, float humidite, unsigned long maintenantMs) {
   temperatureClimat = temperature + CORRECTION_TEMPERATURE_C;
   humiditeClimat = humidite;
   mesureMs = maintenantMs;
   climatConnu = true;
   classerTemperature();
+  classerHumidite();
 }
 
 // Potentiomètre : lecture brute 0-4095, Volume par paliers de 10 (0 = muet, 100 = plein).
@@ -324,6 +337,7 @@ void etatInit(bool boutonMusiqueEnfonceAuDemarrage, bool boutonClaudeEnfonceAuDe
   appuiLongPossible = false;
   climatConnu = false;
   classeTemperature = TEMPERATURE_NORMALE;
+  classeHumidite = HUMIDITE_NORMALE;
   lectureClimatTentee = false;
   lectureConnue = false;
   lectureEnPause = false;
