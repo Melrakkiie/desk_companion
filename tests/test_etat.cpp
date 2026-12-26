@@ -1726,6 +1726,28 @@ static void test_reveil_sous_le_rappel_musique_gros_dodo_inchange() {
   assert(strcmp(etatCourant().texte, "Gros dodo temps") == 0);
 }
 
+static void test_rappel_climat_retour_a_jeu_et_a_endormi_a_la_fin_des_3s() {
+  etatInit();
+  etatRecevoir(EV_GAME, "Jeu", 0);
+  etatBouton(true, 1000);
+  etatBouton(true, 1000 + APPUI_LONG_MS);
+  const unsigned long FIN = 1000 + APPUI_LONG_MS + DUREE_RAPPEL_CLIMAT_MS;
+  assert(!etatMiseAJour(FIN - 1));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+  assert(etatMiseAJour(FIN));
+  assert(etatCourant().expression == EXPR_JEU);
+
+  etatInit();
+  etatMiseAJour(DELAI_SOMMEIL_MS);
+  etatBouton(true, DELAI_SOMMEIL_MS + 1000);
+  etatBouton(true, DELAI_SOMMEIL_MS + 1000 + APPUI_LONG_MS);
+  assert(!etatMiseAJour(DELAI_SOMMEIL_MS + FIN - 1));
+  assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
+  assert(etatMiseAJour(DELAI_SOMMEIL_MS + FIN));
+  assert(etatCourant().expression == EXPR_ENDORMI);
+  assert(etatCourant().texte[0] == '\0');
+}
+
 // ---- Mesure du Climat (ticket #88) ----
 
 // Appui long à partir de t : renvoie le texte du Rappel climat, puis relâche.
@@ -1939,6 +1961,7 @@ int main() {
   test_appui_long_rappel_climat_une_fois_pendant_3s();
   test_reveil_sous_le_rappel_climat_sans_le_finir();
   test_reveil_sous_le_rappel_musique_gros_dodo_inchange();
+  test_rappel_climat_retour_a_jeu_et_a_endormi_a_la_fin_des_3s();
   test_appui_long_abandonne_par_relachement_et_bouton_tenu_au_demarrage();
   test_appui_long_abandonne_par_un_autre_rappel_ou_un_evenement_visible();
   test_appui_long_garde_malgre_un_evenement_sans_effet_visible();
