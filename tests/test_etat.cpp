@@ -1817,7 +1817,26 @@ static void test_tremblement_de_temps_en_temps() {
   assert(etatTremblement(TREMBLEMENT_DEBUT_MS + DUREE_TREMBLEMENT_MS) == 0);
 }
 
+// ---- Sec / humide (ticket #90) ----
+
+// Classement après une mesure de cette humidité.
+static Humidite apres_humidite(float humidite) {
+  etatMesure(22, humidite, 0);
+  return etatHumidite();
+}
+
+static void test_sec_de_30_a_35_pour_cent() {
+  etatInit();
+  assert(etatHumidite() == HUMIDITE_NORMALE);  // aucun Climat au démarrage
+  assert(apres_humidite(30.1f) == HUMIDITE_NORMALE);
+  assert(apres_humidite(30) == HUMIDITE_SECHE);
+  assert(apres_humidite(34.9f) == HUMIDITE_SECHE);
+  assert(apres_humidite(35) == HUMIDITE_NORMALE);
+  assert(apres_humidite(30.1f) == HUMIDITE_NORMALE);
+}
+
 int main() {
+  test_sec_de_30_a_35_pour_cent();
   test_tremblement_de_temps_en_temps();
   test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de_la();
   test_froid_de_18_a_20_degres();

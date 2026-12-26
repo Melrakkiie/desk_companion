@@ -35,6 +35,9 @@ const float FROID_DEBUT_C = 18;
 const float FROID_FIN_C = 20;
 const float CHAUD_DEBUT_C = 27;
 const float CHAUD_FIN_C = 25;
+// Sec : mêmes seuils de début et de fin, en % d'humidité (sans correction).
+const float SEC_DEBUT_PCT = 30;
+const float SEC_FIN_PCT = 35;
 const unsigned long PERIODE_ANIM_MS = 33;    // redessin périodique (~30 images/s)
 // Clignement du Repos : un par cycle, à un instant irrégulier du cycle.
 const unsigned long PERIODE_CLIGNEMENT_MS = 4000;
@@ -199,6 +202,10 @@ void etatMesure(float temperature, float humidite, unsigned long maintenantMs);
 // Classement de la température du Climat, lu par le dessin ; normale sans Climat.
 enum Temperature { TEMPERATURE_FROIDE, TEMPERATURE_NORMALE, TEMPERATURE_CHAUDE };
 Temperature etatTemperature();
+
+// Classement de l'humidité du Climat, indépendant de la température ; normale sans Climat.
+enum Humidite { HUMIDITE_SECHE, HUMIDITE_NORMALE, HUMIDITE_HUMIDE };
+Humidite etatHumidite();
 
 // Expression à afficher : le Rappel s'il y en a un, sinon l'Expression courante.
 const EtatCourant& etatCourant();
