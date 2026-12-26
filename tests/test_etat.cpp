@@ -1791,7 +1791,19 @@ static void test_temperature_d_un_extreme_a_l_autre() {
   assert(apres(15) == TEMPERATURE_FROIDE);
 }
 
+static void test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de_la() {
+  etatInit();
+  etatMesure(15, 45, 1000);
+  etatMiseAJour(1000 + PERTE_CLIMAT_MS - 1);
+  assert(etatTemperature() == TEMPERATURE_FROIDE);
+  etatMiseAJour(1000 + PERTE_CLIMAT_MS);
+  assert(etatTemperature() == TEMPERATURE_NORMALE);
+  etatMesure(19, 45, 1000 + PERTE_CLIMAT_MS + 5000);  // entre les deux seuils : ne redevient pas froide
+  assert(etatTemperature() == TEMPERATURE_NORMALE);
+}
+
 int main() {
+  test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de_la();
   test_froid_de_18_a_20_degres();
   test_chaud_de_27_a_25_degres();
   test_temperature_d_un_extreme_a_l_autre();

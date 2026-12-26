@@ -38,7 +38,9 @@ static unsigned long mesureMs = 0;
 static Temperature classeTemperature = TEMPERATURE_NORMALE;
 
 static void oublierClimatSiPerime(unsigned long maintenantMs) {
-  if (climatConnu && maintenantMs - mesureMs >= PERTE_CLIMAT_MS) climatConnu = false;
+  if (!climatConnu || maintenantMs - mesureMs < PERTE_CLIMAT_MS) return;
+  climatConnu = false;
+  classeTemperature = TEMPERATURE_NORMALE;
 }
 
 // Entre le seuil de début et le seuil de fin, le classement précédent est gardé.
