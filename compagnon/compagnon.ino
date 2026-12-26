@@ -7,9 +7,10 @@
 #include "reseau.h"
 #include <DHT.h>
 
-static DHT dht(25, DHT11);  // données du DHT11 sur GPIO 25
+const int BROCHE_DHT = 25;  // données du DHT11
+static DHT dht(BROCHE_DHT, DHT11);
 
-const int BROCHE_BOUTON = 27;  // entre D27 et GND, lu en INPUT_PULLUP (enfoncé = niveau bas)
+const int BROCHE_BOUTON = 27; // entre D27 et GND, lu en INPUT_PULLUP (enfoncé = niveau bas)
 
 const int BROCHE_BOUTON_CLAUDE = 26;  // entre D26 et GND, lu comme le Bouton musique
 
