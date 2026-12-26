@@ -264,6 +264,7 @@ static bool lectureClimatTentee = false;
 static unsigned long lectureClimatMs = 0;  // dernière tentative
 
 bool etatLectureClimatDue(unsigned long maintenantMs) {
+  if (!lectureClimatTentee && maintenantMs < STABILISATION_CAPTEUR_MS) return false;
   if (lectureClimatTentee && maintenantMs - lectureClimatMs < PERIODE_LECTURE_CLIMAT_MS) return false;
   if (sonCourant != SON_AUCUN && maintenantMs - sonDebutMs < etatDureeSon(sonCourant)) return false;
   lectureClimatTentee = true;
