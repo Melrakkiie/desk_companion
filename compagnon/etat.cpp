@@ -233,6 +233,17 @@ unsigned int etatFrequence(unsigned long maintenantMs) {
   return etatFrequenceSon(sonCourant, maintenantMs - sonDebutMs);
 }
 
+static bool lectureClimatTentee = false;
+static unsigned long lectureClimatMs = 0;  // dernière tentative
+
+bool etatLectureClimatDue(unsigned long maintenantMs) {
+  if (lectureClimatTentee && maintenantMs - lectureClimatMs < PERIODE_LECTURE_CLIMAT_MS) return false;
+  if (sonCourant != SON_AUCUN && maintenantMs - sonDebutMs < etatDureeSon(sonCourant)) return false;
+  lectureClimatTentee = true;
+  lectureClimatMs = maintenantMs;
+  return true;
+}
+
 // Les deux lignes du Bandeau en CP437 : ligne 1 = texte jusqu'au premier '\n' ; ligne 2 = le texte
 // après ce '\n', sinon l'artiste. texte et artiste peuvent être nullptr.
 static void lignesBandeau(const char* texte, const char* artiste, char* l1, char* l2) {
@@ -297,6 +308,7 @@ void etatInit(bool boutonMusiqueEnfonceAuDemarrage, bool boutonClaudeEnfonceAuDe
   rappelActif = false;
   appuiLongPossible = false;
   climatConnu = false;
+  lectureClimatTentee = false;
   lectureConnue = false;
   lectureEnPause = false;
 jeuConnu = false;

@@ -1741,7 +1741,25 @@ static void test_mesure_n_est_pas_un_evenement() {
   assert(etatSonCourant() == SON_FANFARE);
 }
 
+static void test_lecture_climat_due_toutes_les_30s() {
+  etatInit();
+  assert(etatLectureClimatDue(10));   // dès le démarrage
+  assert(!etatLectureClimatDue(11));  // tentative comptée, réussie ou non
+  assert(!etatLectureClimatDue(10 + PERIODE_LECTURE_CLIMAT_MS - 1));
+  assert(etatLectureClimatDue(10 + PERIODE_LECTURE_CLIMAT_MS));
+}
+
+static void test_lecture_climat_repoussee_pendant_un_son() {
+  etatInit();
+  etatRecevoir(EV_GIT_PUSH, "main", 1000);
+  assert(!etatLectureClimatDue(1000));
+  assert(!etatLectureClimatDue(1000 + etatDureeSon(SON_FANFARE) - 1));
+  assert(etatLectureClimatDue(1000 + etatDureeSon(SON_FANFARE)));
+}
+
 int main() {
+  test_lecture_climat_due_toutes_les_30s();
+  test_lecture_climat_repoussee_pendant_un_son();
   test_climat_texte_arrondi_a_l_entier();
   test_climat_perdu_2_min_apres_la_derniere_mesure_puis_retrouve();
   test_mesure_n_est_pas_un_evenement();

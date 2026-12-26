@@ -26,6 +26,7 @@ const unsigned long DELAI_SOMMEIL_MS = 2UL * 60 * 1000;
 const unsigned long ANTI_REBOND_MS = 50;  // Bouton : changements de niveau ignorés après un changement accepté
 const unsigned long APPUI_LONG_MS = 1000;          // Bouton musique gardé enfoncé : Rappel climat
 const unsigned long DUREE_RAPPEL_CLIMAT_MS = 3000;
+const unsigned long PERIODE_LECTURE_CLIMAT_MS = 30000;
 // Climat : sans mesure valide pendant PERTE_CLIMAT_MS, il n'y en a plus.
 const unsigned long PERTE_CLIMAT_MS = 2UL * 60 * 1000;
 const float CORRECTION_TEMPERATURE_C = 0;  // ajoutée à chaque mesure (écart avec un vrai thermomètre)
@@ -176,6 +177,10 @@ bool etatPotentiometre(int lectureBrute, unsigned long maintenantMs);
 
 // Volume des Sons : 0 (muet) à 100 (plein), par pas de 10. Plein tant qu'aucune lecture n'a eu lieu.
 int etatVolume();
+
+// Vrai quand le capteur est à lire : toutes les PERIODE_LECTURE_CLIMAT_MS, jamais pendant un Son (la
+// lecture bloque la boucle). Répondre vrai compte la tentative : ratée, on réessaie au tour suivant.
+bool etatLectureClimatDue(unsigned long maintenantMs);
 
 // Une mesure valide du Climat (°C, % d'humidité) ; une lecture ratée n'est pas transmise.
 // Ce n'est pas un Événement : ni réveil, ni Son, ni fin de Rappel.
