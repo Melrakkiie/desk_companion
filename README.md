@@ -45,6 +45,8 @@ everyday, and **the Mascot**, Claude Code's pixel-art critter, for everything Cl
 - **Two buttons** show a quick reminder on top of the current screen, silently: the **music button**
   shows the current track or video (or *Silence*), the **Claude button** shows the most urgent session
   (waiting > working > done, or *No Claude*).
+- **Holding the music button** for about 1 s replaces that reminder with the room's temperature and
+  humidity ("22°C   45 %") for 3 s, or "pas de capteur" when the sensor hasn't answered for 2 min.
 - **The volume knob** sets the volume of every tune, from muted at one end to full at the other, even
   for a tune already playing. Turning it shows *Volume* on top of the current screen while it moves and
   for 2 s after; it doesn't wake the companion up.
@@ -66,12 +68,17 @@ The full domain vocabulary and rules live in [`GLOSSARY.md`](GLOSSARY.md) (Frenc
 | 10 kΩ potentiometer (volume) | ends → 3V3 and GND (never 5 V), wiper → GPIO 34 |
 | Music button | GPIO 27 ↔ GND (internal pull-up) |
 | Claude button | GPIO 26 ↔ GND (internal pull-up) |
+| DHT11 temperature/humidity sensor (optional, 3-pin module) | VCC → 3V3, data → GPIO 25, GND → GND |
+
+A bare 4-pin DHT11 also needs a resistor of about 10 kΩ between data and 3V3. Place the sensor a few
+centimetres away from the ESP32, which runs warm, and near an opening of the enclosure.
 
 `outils/scan_i2c` and `outils/test_affichage` help check the wiring and the screen.
 
 ## Firmware
 
-Requires the ESP32 Arduino core **3.x** and the libraries *Adafruit GFX*, *Adafruit SSD1306* and *ArduinoJson*.
+Requires the ESP32 Arduino core **3.x** and the libraries *Adafruit GFX*, *Adafruit SSD1306*, *DHT sensor library* (Adafruit), *Adafruit Unified Sensor*
+and *ArduinoJson*.
 
 ```sh
 cp compagnon/secrets.example.h compagnon/secrets.h   # then fill in your Wi-Fi SSID and password
