@@ -86,14 +86,15 @@ static void bouleEcharpe(int dx) {
 
 // Froid Endormi : couverture à pois jusqu'au menton, ourlet clair creusé sous le menton
 static void bouleCouverture() {
-  for (int dx = -29; dx <= 29; dx++) {
-    int ad = dx < 0 ? -dx : dx;
-    int haut = 51 - ad * ad / 90;                          // 51 au milieu, 43 aux épaules
-    if (ad > 25) haut = 44 + (ad - 25) * (ad - 25) + 1;    // les côtés retombent en arrondi
+  for (int ecart = -29; ecart <= 29; ecart++) {  // colonne, depuis le centre de la Boule
+    int distance = ecart < 0 ? -ecart : ecart;
+    int haut = 51 - distance * distance / 90;                                // 51 au milieu, 43 aux épaules
+    if (distance > 25) haut = 44 + (distance - 25) * (distance - 25) + 1;    // les côtés retombent en arrondi
     for (int y = haut; y < 64; y++) {
-      int k = y - haut;
-      bool blanc = (k >= 1 && k <= 4) || ad == 29 || (ad > 25 && k == 0) || y == 63;
-      ecran.drawPixel(BOULE_X + dx, y, blanc ? SSD1306_WHITE : SSD1306_BLACK);
+      int profondeur = y - haut;  // sous le bord haut
+      bool blanc = (profondeur >= 1 && profondeur <= 4) || distance == 29 ||
+                   (distance > 25 && profondeur == 0) || y == 63;
+      ecran.drawPixel(BOULE_X + ecart, y, blanc ? SSD1306_WHITE : SSD1306_BLACK);
     }
   }
   for (int x = BOULE_X - 24; x <= BOULE_X + 24; x += 8) ecran.fillRect(x, 58, 2, 2, SSD1306_WHITE);
