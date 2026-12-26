@@ -30,13 +30,23 @@ const unsigned long PERIODE_LECTURE_CLIMAT_MS = 30000;
 // Climat : sans mesure valide pendant PERTE_CLIMAT_MS, il n'y en a plus.
 const unsigned long PERTE_CLIMAT_MS = 2UL * 60 * 1000;
 const float CORRECTION_TEMPERATURE_C = 0;  // ajoutée à chaque mesure (écart avec un vrai thermomètre)
+// Froid et chaud : un seuil de début et un seuil de fin (°C), pour que l'allure ne clignote pas.
+const float FROID_DEBUT_C = 18;
+const float FROID_FIN_C = 20;
+const float CHAUD_DEBUT_C = 27;
+const float CHAUD_FIN_C = 25;
 const unsigned long PERIODE_ANIM_MS = 33;    // redessin périodique (~30 images/s)
 // Clignement du Repos : un par cycle, à un instant irrégulier du cycle.
 const unsigned long PERIODE_CLIGNEMENT_MS = 4000;
 const unsigned long DUREE_CLIGNEMENT_MS = 150;
 const unsigned long CLIGNEMENT_DEBUT_MIN_MS = 1000;    // début du clignement : entre 1000 ms
 const unsigned long CLIGNEMENT_DEBUT_PLAGE_MS = 2001;  // et 3000 ms (2001 valeurs possibles)
-const unsigned long PUSH_CYCLE_MS = 1000;         // git_push : une montée de la flèche
+// Froid au Repos : Boule tremble d'un pixel, un court instant par cycle.
+const unsigned long PERIODE_TREMBLEMENT_MS = 4000;
+const unsigned long TREMBLEMENT_DEBUT_MS = 2500;  // dans le cycle
+const unsigned long DUREE_TREMBLEMENT_MS = 800;
+const unsigned long PAS_TREMBLEMENT_MS = 66;      // change de côté
+const unsigned long PUSH_CYCLE_MS = 1000;        // git_push : une montée de la flèche
 const unsigned long NOTE_REBOND_PERIODE_MS = 250; // music : les notes changent de position
 
 // Mélodies des Sons : {fréquence Hz, durée ms}, fréquence 0 = silence.
@@ -186,6 +196,10 @@ bool etatLectureClimatDue(unsigned long maintenantMs);
 // Ce n'est pas un Événement : ni réveil, ni Son, ni fin de Rappel.
 void etatMesure(float temperature, float humidite, unsigned long maintenantMs);
 
+// Classement de la température du Climat, lu par le dessin ; normale sans Climat.
+enum Temperature { TEMPERATURE_FROIDE, TEMPERATURE_NORMALE, TEMPERATURE_CHAUDE };
+Temperature etatTemperature();
+
 // Expression à afficher : le Rappel s'il y en a un, sinon l'Expression courante.
 const EtatCourant& etatCourant();
 
@@ -195,6 +209,9 @@ const EtatCourant& etatCourant();
 
 // Vrai si les yeux du Repos sont fermés à cet instant.
 bool etatYeuxFermes(unsigned long maintenantMs);
+
+// Décalage horizontal (-1, 0 ou 1 px) de Boule qui a froid, à cet instant.
+int etatTremblement(unsigned long maintenantMs);
 
 // git_push (ticket #9) : la flèche monte du bas au sommet de la Zone visage, en boucle.
 const int PUSH_FLECHE_HAUTEUR = 20;

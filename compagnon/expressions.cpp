@@ -32,16 +32,17 @@ static const unsigned long REBOND_PERIODE_MS = 250;
 static int rebond(unsigned long tempsMs) { return (tempsMs / REBOND_PERIODE_MS) % 2 ? -2 : 0; }
 
 // Corps (y 24..63, ou 22..61 en l'air) et antenne ; le pompon ne monte jamais au-dessus de y = 16
-static void bouleCorps(int dy) {
-  ecran.fillRoundRect(40, 24 + dy, 48, 40, 19, SSD1306_WHITE);
-  ecran.drawFastVLine(BOULE_X, 20 + dy, 4, SSD1306_WHITE);
-  ecran.fillCircle(BOULE_X, 20 + dy, 2, SSD1306_WHITE);
+// dx : décalage horizontal (tremblement), à passer aussi aux yeux et à la bouche.
+static void bouleCorps(int dy, int dx = 0) {
+  ecran.fillRoundRect(40 + dx, 24 + dy, 48, 40, 19, SSD1306_WHITE);
+  ecran.drawFastVLine(BOULE_X + dx, 20 + dy, 4, SSD1306_WHITE);
+  ecran.fillCircle(BOULE_X + dx, 20 + dy, 2, SSD1306_WHITE);
 }
 
 // Yeux ronds noirs avec un reflet ; un trait pendant le clignement. dyYeux : regard vers le haut (< 0)
-static void bouleYeux(int dy, bool fermes, int dyYeux = 0) {
+static void bouleYeux(int dy, bool fermes, int dyYeux = 0, int dx = 0) {
   for (int s = -1; s <= 1; s += 2) {
-    int x = BOULE_X + s * YEUX_ECART, y = YEUX_Y + dy + dyYeux;
+    int x = BOULE_X + dx + s * YEUX_ECART, y = YEUX_Y + dy + dyYeux;
     if (fermes) {
       ecran.fillRect(x - 4, y, 9, 2, SSD1306_BLACK);
     } else {
@@ -63,33 +64,83 @@ static void bouleYeuxHeureux(int dy) {
 }
 
 // Petit sourire en « U » : un cercle dont on efface la moitié haute
-static void bouleSourire(int dy) {
-  ecran.drawCircle(BOULE_X, 47 + dy, 3, SSD1306_BLACK);
-  ecran.fillRect(BOULE_X - 4, 44 + dy, 9, 3, SSD1306_WHITE);
+static void bouleSourire(int dy, int dx = 0) {
+  ecran.drawCircle(BOULE_X + dx, 47 + dy, 3, SSD1306_BLACK);
+  ecran.fillRect(BOULE_X + dx - 4, 44 + dy, 9, 3, SSD1306_WHITE);
 }
 
 static void bouleBoucheTrait(int dy) { ecran.drawFastHLine(BOULE_X - 3, 49 + dy, 7, SSD1306_BLACK); }
 static void bouleBoucheO(int dy) { ecran.fillCircle(BOULE_X, 50 + dy, 2, SSD1306_BLACK); }
 
-// Repos : la Boule sourit et cligne des yeux (ticket #6)
+// Froid au Repos : écharpe tricotée sous la bouche, un pan à franges qui pend à droite
+static void bouleEcharpe(int dx) {
+  int x = BOULE_X + dx;
+  ecran.fillRoundRect(x - 27, 52, 54, 9, 4, SSD1306_BLACK);
+  ecran.fillRoundRect(x - 26, 53, 52, 7, 3, SSD1306_WHITE);
+  for (int i = -20; i <= 20; i += 5) ecran.drawLine(x + i, 54, x + i - 2, 58, SSD1306_BLACK);
+  ecran.fillRect(x + 9, 53, 11, 11, SSD1306_BLACK);
+  ecran.fillRect(x + 10, 54, 9, 8, SSD1306_WHITE);
+  ecran.drawFastHLine(x + 10, 57, 9, SSD1306_BLACK);
+  for (int i = 10; i <= 18; i += 2) ecran.drawFastVLine(x + i, 62, 2, SSD1306_WHITE);
+}
+
+// Froid Endormi : couverture à pois jusqu'au menton, ourlet clair creusé sous le menton
+static void bouleCouverture() {
+  for (int dx = -29; dx <= 29; dx++) {
+    int ad = dx < 0 ? -dx : dx;
+    int haut = 51 - ad * ad / 90;                          // 51 au milieu, 43 aux épaules
+    if (ad > 25) haut = 44 + (ad - 25) * (ad - 25) + 1;    // les côtés retombent en arrondi
+    for (int y = haut; y < 64; y++) {
+      int k = y - haut;
+      bool blanc = (k >= 1 && k <= 4) || ad == 29 || (ad > 25 && k == 0) || y == 63;
+      ecran.drawPixel(BOULE_X + dx, y, blanc ? SSD1306_WHITE : SSD1306_BLACK);
+    }
+  }
+  for (int x = BOULE_X - 24; x <= BOULE_X + 24; x += 8) ecran.fillRect(x, 58, 2, 2, SSD1306_WHITE);
+}
+
+// Chaud : goutte de sueur noire à reflet, qui glisse lentement sur la tempe
+static void bouleGoutte(unsigned long maintenantMs) {
+  int y = 34 + (int)((maintenantMs % 2400) / 600);
+  ecran.fillTriangle(78, y - 4, 76, y, 80, y, SSD1306_BLACK);
+  ecran.fillCircle(78, y + 1, 2, SSD1306_BLACK);
+  ecran.drawPixel(77, y + 1, SSD1306_WHITE);
+}
+
+// Repos : la Boule sourit et cligne des yeux (ticket #6). Froid : écharpe et tremblement ;
+// chaud : bouche en « o » et goutte de sueur.
 static void dessinerRepos(const EtatCourant& e, unsigned long maintenantMs) {
   (void)e;
-  bouleCorps(0);
-  bouleYeux(0, etatYeuxFermes(maintenantMs));
-  bouleSourire(0);
+  Temperature temperature = etatTemperature();
+  int dx = temperature == TEMPERATURE_FROIDE ? etatTremblement(maintenantMs) : 0;
+  bouleCorps(0, dx);
+  bouleYeux(0, etatYeuxFermes(maintenantMs), 0, dx);
+  if (temperature == TEMPERATURE_CHAUDE) {
+    bouleBoucheO(0);
+    bouleGoutte(maintenantMs);
+  } else {
+    bouleSourire(0, dx);
+  }
+  if (temperature == TEMPERATURE_FROIDE) bouleEcharpe(dx);
 }
 
 // Endormi : yeux fermés (deux traits, jamais de clignement), bouche en « o », des « z » montent lentement.
+// Froid : couverture (le visage remonte, les « z » s'écartent) ; chaud : goutte de sueur.
 static void dessinerEndormi(const EtatCourant& e, unsigned long maintenantMs) {
   (void)e;
+  Temperature temperature = etatTemperature();
+  bool froid = temperature == TEMPERATURE_FROIDE;
+  int dy = froid ? -4 : 0;
   bouleCorps(0);
-  bouleYeux(0, true);
-  bouleBoucheO(0);
+  if (froid) bouleCouverture();
+  bouleYeux(dy, true);
+  bouleBoucheO(dy);
+  if (temperature == TEMPERATURE_CHAUDE) bouleGoutte(maintenantMs);
   const unsigned long CYCLE_MS = 4000;  // un « z » met 4 s à monter ; trois « z » décalés
-  const int BAS = ZONE_VISAGE_Y + ZONE_VISAGE_HAUTEUR - 14, HAUT = ZONE_VISAGE_Y;
+  const int BAS = ZONE_VISAGE_Y + ZONE_VISAGE_HAUTEUR - (froid ? 19 : 14), HAUT = ZONE_VISAGE_Y;
   for (int i = 0; i < 3; i++) {
     unsigned long p = (maintenantMs + i * (CYCLE_MS / 3)) % CYCLE_MS;
-    ecran.setCursor(BOULE_X + 22 + (int)(p / 400) * 2, BAS - (int)((BAS - HAUT) * p / CYCLE_MS));
+    ecran.setCursor(BOULE_X + (froid ? 31 : 22) + (int)(p / 400) * 2, BAS - (int)((BAS - HAUT) * p / CYCLE_MS));
     ecran.print('z');
   }
 }

@@ -1757,7 +1757,72 @@ static void test_lecture_climat_repoussee_pendant_un_son() {
   assert(etatLectureClimatDue(1000 + etatDureeSon(SON_FANFARE)));
 }
 
+// ---- Froid / chaud (ticket #89) ----
+
+// Classement après une mesure de cette température.
+static Temperature apres(float temperature) {
+  etatMesure(temperature, 45, 0);
+  return etatTemperature();
+}
+
+static void test_froid_de_18_a_20_degres() {
+  etatInit();
+  assert(etatTemperature() == TEMPERATURE_NORMALE);  // aucun Climat au démarrage
+  assert(apres(18.1f) == TEMPERATURE_NORMALE);
+  assert(apres(18) == TEMPERATURE_FROIDE);
+  assert(apres(19.9f) == TEMPERATURE_FROIDE);
+  assert(apres(20) == TEMPERATURE_NORMALE);
+  assert(apres(18.1f) == TEMPERATURE_NORMALE);
+}
+
+static void test_chaud_de_27_a_25_degres() {
+  etatInit();
+  assert(apres(26.9f) == TEMPERATURE_NORMALE);
+  assert(apres(27) == TEMPERATURE_CHAUDE);
+  assert(apres(25.1f) == TEMPERATURE_CHAUDE);
+  assert(apres(25) == TEMPERATURE_NORMALE);
+  assert(apres(26.9f) == TEMPERATURE_NORMALE);
+}
+
+static void test_temperature_d_un_extreme_a_l_autre() {
+  etatInit();
+  assert(apres(15) == TEMPERATURE_FROIDE);
+  assert(apres(30) == TEMPERATURE_CHAUDE);
+  assert(apres(15) == TEMPERATURE_FROIDE);
+}
+
+static void test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de_la() {
+  etatInit();
+  etatMesure(15, 45, 1000);
+  etatMiseAJour(1000 + PERTE_CLIMAT_MS - 1);
+  assert(etatTemperature() == TEMPERATURE_FROIDE);
+  etatMiseAJour(1000 + PERTE_CLIMAT_MS);
+  assert(etatTemperature() == TEMPERATURE_NORMALE);
+  etatMesure(19, 45, 1000 + PERTE_CLIMAT_MS + 5000);  // entre les deux seuils : ne redevient pas froide
+  assert(etatTemperature() == TEMPERATURE_NORMALE);
+}
+
+static void test_tremblement_de_temps_en_temps() {
+  const unsigned long C = PERIODE_TREMBLEMENT_MS;
+  assert(etatTremblement(0) == 0);
+  assert(etatTremblement(TREMBLEMENT_DEBUT_MS - 1) == 0);
+  int gauche = 0, droite = 0;
+  for (unsigned long t = TREMBLEMENT_DEBUT_MS; t < TREMBLEMENT_DEBUT_MS + DUREE_TREMBLEMENT_MS; t++) {
+    int dx = etatTremblement(t);
+    assert(dx == -1 || dx == 1);
+    assert(etatTremblement(t + C) != 0);  // recommence à chaque cycle
+    if (dx < 0) gauche++; else droite++;
+  }
+  assert(gauche > 0 && droite > 0);
+  assert(etatTremblement(TREMBLEMENT_DEBUT_MS + DUREE_TREMBLEMENT_MS) == 0);
+}
+
 int main() {
+  test_tremblement_de_temps_en_temps();
+  test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de_la();
+  test_froid_de_18_a_20_degres();
+  test_chaud_de_27_a_25_degres();
+  test_temperature_d_un_extreme_a_l_autre();
   test_lecture_climat_due_toutes_les_30s();
   test_lecture_climat_repoussee_pendant_un_son();
   test_climat_texte_arrondi_a_l_entier();

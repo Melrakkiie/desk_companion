@@ -35,16 +35,31 @@ static void poserRappel(unsigned long maintenantMs) {
 static bool climatConnu = false;
 static float temperatureClimat = 0, humiditeClimat = 0;
 static unsigned long mesureMs = 0;
+static Temperature classeTemperature = TEMPERATURE_NORMALE;
 
 static void oublierClimatSiPerime(unsigned long maintenantMs) {
-  if (climatConnu && maintenantMs - mesureMs >= PERTE_CLIMAT_MS) climatConnu = false;
+  if (!climatConnu || maintenantMs - mesureMs < PERTE_CLIMAT_MS) return;
+  climatConnu = false;
+  classeTemperature = TEMPERATURE_NORMALE;
 }
+
+// Entre le seuil de début et le seuil de fin, le classement précédent est gardé.
+static void classerTemperature() {
+  if (temperatureClimat <= FROID_DEBUT_C) classeTemperature = TEMPERATURE_FROIDE;
+  else if (temperatureClimat >= CHAUD_DEBUT_C) classeTemperature = TEMPERATURE_CHAUDE;
+  else if ((classeTemperature == TEMPERATURE_FROIDE && temperatureClimat >= FROID_FIN_C) ||
+           (classeTemperature == TEMPERATURE_CHAUDE && temperatureClimat <= CHAUD_FIN_C))
+    classeTemperature = TEMPERATURE_NORMALE;
+}
+
+Temperature etatTemperature() { return classeTemperature; }
 
 void etatMesure(float temperature, float humidite, unsigned long maintenantMs) {
   temperatureClimat = temperature + CORRECTION_TEMPERATURE_C;
   humiditeClimat = humidite;
   mesureMs = maintenantMs;
   climatConnu = true;
+  classerTemperature();
 }
 
 // Potentiomètre : lecture brute 0-4095, Volume par paliers de 10 (0 = muet, 100 = plein).
@@ -308,6 +323,7 @@ void etatInit(bool boutonMusiqueEnfonceAuDemarrage, bool boutonClaudeEnfonceAuDe
   rappelActif = false;
   appuiLongPossible = false;
   climatConnu = false;
+  classeTemperature = TEMPERATURE_NORMALE;
   lectureClimatTentee = false;
   lectureConnue = false;
   lectureEnPause = false;
@@ -619,6 +635,12 @@ bool etatYeuxFermes(unsigned long maintenantMs) {
   unsigned long dansCycle = maintenantMs % PERIODE_CLIGNEMENT_MS;
   unsigned long debut = debutClignementDansCycle(cycle);
   return dansCycle >= debut && dansCycle < debut + DUREE_CLIGNEMENT_MS;
+}
+
+int etatTremblement(unsigned long maintenantMs) {
+  unsigned long dansCycle = maintenantMs % PERIODE_TREMBLEMENT_MS;
+  if (dansCycle < TREMBLEMENT_DEBUT_MS || dansCycle >= TREMBLEMENT_DEBUT_MS + DUREE_TREMBLEMENT_MS) return 0;
+  return (dansCycle / PAS_TREMBLEMENT_MS) % 2 ? 1 : -1;
 }
 
 int etatPushFlecheY(unsigned long tempsEcouleMs) {
