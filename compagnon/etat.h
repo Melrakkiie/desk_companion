@@ -195,7 +195,8 @@ bool etatPotentiometre(int lectureBrute, unsigned long maintenantMs);
 int etatVolume();
 
 // Vrai quand le capteur est à lire : à partir de STABILISATION_CAPTEUR_MS, puis toutes les
-// PERIODE_LECTURE_CLIMAT_MS, jamais pendant un Son (la lecture bloque la boucle). Répondre vrai compte la tentative : ratée, on réessaie au tour suivant.
+// PERIODE_LECTURE_CLIMAT_MS, jamais pendant un Son (la lecture bloque la boucle).
+// Répondre vrai compte la tentative : ratée, on réessaie au tour suivant.
 bool etatLectureClimatDue(unsigned long maintenantMs);
 
 // Une mesure valide du Climat (°C, % d'humidité) ; une lecture ratée n'est pas transmise.
