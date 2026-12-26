@@ -11,6 +11,7 @@ static EtatCourant etat;  // l'Expression courante, que le Rappel recouvre sans 
 // courant ou la Vidéo courante (voir GLOSSARY.md).
 static EtatCourant rappel;
 static bool rappelActif = false;
+static bool rappelClimat = false;  // le distingue du Rappel musique, lui aussi EXPR_ENDORMI pendant le Sommeil
 // Le Rappel en cours est né d'un appui sur le Bouton musique qui peut encore devenir un appui long.
 static bool appuiLongPossible = false;
 static EtatCourant lecture;
@@ -28,7 +29,15 @@ static void poserRappel(unsigned long maintenantMs) {
   rappel.temporaire = true;
   rappel.debutMs = maintenantMs;
   rappelActif = true;
+  rappelClimat = false;
   appuiLongPossible = false;  // tout autre Rappel abandonne l'appui long
+}
+
+// Au réveil, Boule se réveille aussi sous un Rappel climat qui continue. Vrai s'il faut redessiner.
+static bool reveillerRappelClimat() {
+  if (!rappelActif || !rappelClimat || rappel.expression != EXPR_ENDORMI) return false;
+  rappel.expression = EXPR_CLIMAT;
+  return true;
 }
 
 // Climat : la dernière mesure valide, température corrigée.
@@ -499,9 +508,9 @@ bool etatRecevoir(TypeEvenement type, const char* texte, unsigned long maintenan
   endormi = false;
   if (etat.expression == EXPR_ENDORMI) repos();
   bool change = recevoir(type, texte, maintenantMs, artiste, session) || (reveil && !rappelActif);
-  if (type == EV_GAME || type == EV_GAME_STOP) return change && !rappelActif;  // le Rappel continue
-  if (change) rappelActif = false;
-  return change;
+  if (type == EV_GAME || type == EV_GAME_STOP) change = change && !rappelActif;  // le Rappel continue
+  else if (change) rappelActif = false;
+  return reveillerRappelClimat() || change;
 }
 
 bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte) {
@@ -517,6 +526,7 @@ bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte) {
       retour(maintenantMs);
       visible = !rappelActif;
     }
+    if (reveillerRappelClimat()) visible = true;
   }
   if (jeuConnu && maintenantMs - nouvellesJeuMs >= OUBLI_JEU_MS) {  // même effet qu'un game_stop
     if (oublierJeu()) visible = !rappelActif;
@@ -558,6 +568,7 @@ static void poserRappelClimat(unsigned long maintenantMs) {
   rappel.ligne2[0] = '\0';
   rappel.dureeMs = DUREE_RAPPEL_CLIMAT_MS;
   poserRappel(maintenantMs);
+  rappelClimat = true;
 }
 
 bool etatBouton(bool enfonce, unsigned long maintenantMs) {

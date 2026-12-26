@@ -1690,6 +1690,42 @@ static void test_rappel_climat_pendant_le_sommeil_montre_endormi() {
   assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
 }
 
+static void test_reveil_sous_le_rappel_climat_sans_le_finir() {
+  const unsigned long S = DELAI_SOMMEIL_MS;
+  etatInit();  // Événement sans effet sur le Rappel
+  etatMiseAJour(S);
+  etatBouton(true, S + 1000);
+  etatBouton(true, S + 1000 + APPUI_LONG_MS);
+  assert(etatRecevoir(EV_MUSIC_STOP, nullptr, S + 2500));  // à redessiner
+  assert(etatCourant().expression == EXPR_CLIMAT);
+  assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
+
+  etatInit();  // game : ne finit jamais un Rappel
+  etatMiseAJour(S);
+  etatBouton(true, S + 1000);
+  etatBouton(true, S + 1000 + APPUI_LONG_MS);
+  assert(etatRecevoir(EV_GAME, "Jeu", S + 2500));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+
+  etatInit();  // coupure du Wi-Fi
+  etatMiseAJour(S);
+  etatBouton(true, S + 1000);
+  etatBouton(true, S + 1000 + APPUI_LONG_MS);
+  assert(etatMiseAJour(S + 2500, false));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+}
+
+static void test_reveil_sous_le_rappel_musique_gros_dodo_inchange() {
+  const unsigned long S = DELAI_SOMMEIL_MS;
+  etatInit();
+  etatMiseAJour(S);
+  etatBouton(true, S + 1000);
+  etatBouton(false, S + 1100);
+  etatRecevoir(EV_MUSIC_STOP, nullptr, S + 1200);
+  assert(etatCourant().expression == EXPR_ENDORMI);
+  assert(strcmp(etatCourant().texte, "Gros dodo temps") == 0);
+}
+
 // ---- Mesure du Climat (ticket #88) ----
 
 // Appui long à partir de t : renvoie le texte du Rappel climat, puis relâche.
@@ -1901,6 +1937,8 @@ int main() {
   test_climat_perdu_2_min_apres_la_derniere_mesure_puis_retrouve();
   test_mesure_n_est_pas_un_evenement();
   test_appui_long_rappel_climat_une_fois_pendant_3s();
+  test_reveil_sous_le_rappel_climat_sans_le_finir();
+  test_reveil_sous_le_rappel_musique_gros_dodo_inchange();
   test_appui_long_abandonne_par_relachement_et_bouton_tenu_au_demarrage();
   test_appui_long_abandonne_par_un_autre_rappel_ou_un_evenement_visible();
   test_appui_long_garde_malgre_un_evenement_sans_effet_visible();
