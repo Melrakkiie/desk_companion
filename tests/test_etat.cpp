@@ -1799,7 +1799,7 @@ static void test_mesure_n_est_pas_un_evenement() {
   assert(etatSonCourant() == SON_FANFARE);
 }
 
-static void test_lecture_climat_due_toutes_les_30s() {
+static void test_lecture_climat_due_periodiquement() {
   etatInit();
   const unsigned long T = STABILISATION_CAPTEUR_MS;
   assert(!etatLectureClimatDue(0));      // le capteur se stabilise après la mise sous tension
@@ -1953,7 +1953,7 @@ int main() {
   test_froid_de_18_a_20_degres();
   test_chaud_de_27_a_25_degres();
   test_temperature_d_un_extreme_a_l_autre();
-  test_lecture_climat_due_toutes_les_30s();
+  test_lecture_climat_due_periodiquement();
   test_lecture_climat_repoussee_pendant_un_son();
   test_climat_texte_arrondi_a_l_entier();
   test_climat_perdu_2_min_apres_la_derniere_mesure_puis_retrouve();

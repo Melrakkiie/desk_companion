@@ -26,7 +26,7 @@ const unsigned long DELAI_SOMMEIL_MS = 2UL * 60 * 1000;
 const unsigned long ANTI_REBOND_MS = 50;  // Bouton : changements de niveau ignorés après un changement accepté
 const unsigned long APPUI_LONG_MS = 1000;          // Bouton musique gardé enfoncé : Rappel climat
 const unsigned long DUREE_RAPPEL_CLIMAT_MS = 3000;
-const unsigned long PERIODE_LECTURE_CLIMAT_MS = 30000;
+const unsigned long PERIODE_LECTURE_CLIMAT_MS = 10000;
 const unsigned long STABILISATION_CAPTEUR_MS = 2000;  // le DHT11 n'est pas lu avant, depuis la mise sous tension
 // Climat : sans mesure valide pendant PERTE_CLIMAT_MS, il n'y en a plus.
 const unsigned long PERTE_CLIMAT_MS = 2UL * 60 * 1000;
