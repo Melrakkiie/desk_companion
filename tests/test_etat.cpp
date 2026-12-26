@@ -1597,7 +1597,376 @@ static void test_video_compte_comme_nouvelle_du_pc_pour_le_sommeil() {
   assert(etatCourant().expression != EXPR_ENDORMI);
 }
 
+// ---- Appui long et Rappel climat (ticket #88) ----
+
+static void test_appui_long_rappel_climat_une_fois_pendant_3s() {
+  etatInit();
+  assert(etatBouton(true, 1000));  // appui : Rappel musique (ici silence), immédiatement
+  assert(etatCourant().expression == EXPR_SILENCE);
+  assert(!etatBouton(true, 1000 + APPUI_LONG_MS - 1));
+  assert(etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+  assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
+  assert(etatCourant().ligne2[0] == '\0');
+  assert(etatSonCourant() == SON_AUCUN);
+  assert(!etatBouton(true, 1000 + 2 * APPUI_LONG_MS));  // une seule fois par appui
+  assert(!etatMiseAJour(1000 + APPUI_LONG_MS + DUREE_RAPPEL_CLIMAT_MS - 1));
+  assert(etatMiseAJour(1000 + APPUI_LONG_MS + DUREE_RAPPEL_CLIMAT_MS));  // doigt toujours dessus
+  assert(etatCourant().expression == EXPR_REPOS);
+  assert(!etatBouton(true, 10000));
+}
+
+static void test_appui_long_abandonne_par_relachement_et_bouton_tenu_au_demarrage() {
+  etatInit();
+  etatBouton(true, 1000);
+  etatBouton(false, 1500);
+  assert(!etatBouton(false, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_SILENCE);
+
+  etatInit(true);
+  assert(!etatBouton(true, APPUI_LONG_MS * 3));
+  assert(etatCourant().expression == EXPR_REPOS);
+}
+
+static void test_appui_long_abandonne_par_un_autre_rappel_ou_un_evenement_visible() {
+  etatInit();
+  etatBouton(true, 1000);
+  etatBoutonClaude(true, 1200);
+  assert(!etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_SANS_CLAUDE);
+
+  etatInit();
+  etatPotentiometre(0, 0);
+  etatBouton(true, 1000);
+  etatPotentiometre(4095, 1200);
+  assert(!etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_VOLUME);
+
+  etatInit();
+  etatBouton(true, 1000);
+  etatRecevoir(EV_GIT_PUSH, "main", 1200);
+  assert(!etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_PUSH);
+}
+
+static void test_appui_long_garde_malgre_un_evenement_sans_effet_visible() {
+  etatInit();
+  etatBouton(true, 1000);
+  signe_de_vie(1200);
+  etatRecevoir(EV_GAME, "Jeu", 1300);  // change l'Expression sous le Rappel : rien de visible
+  assert(etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+}
+
+static void test_rappel_climat_par_dessus_interpelle_puis_fini_par_un_evenement() {
+  etatInit();
+  etatRecevoir(EV_CLAUDE_WAITING, "à toi", 0);
+  etatBouton(true, 1000);
+  assert(etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+  etatMiseAJour(1000 + APPUI_LONG_MS + DUREE_RAPPEL_CLIMAT_MS);
+  assert(etatCourant().expression == EXPR_INTERPELLE);
+
+  etatBouton(false, 10000);
+  etatBouton(true, 11000);
+  etatBouton(true, 11000 + APPUI_LONG_MS);
+  assert(etatRecevoir(EV_GIT_PUSH, "main", 13000));
+  assert(etatCourant().expression == EXPR_PUSH);
+}
+
+static void test_rappel_climat_pendant_le_sommeil_montre_endormi() {
+  etatInit();
+  etatMiseAJour(DELAI_SOMMEIL_MS);
+  etatBouton(true, DELAI_SOMMEIL_MS + 1000);
+  assert(etatBouton(true, DELAI_SOMMEIL_MS + 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_ENDORMI);
+  assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
+
+  etatInit();  // le Sommeil arrive sous le Rappel climat
+  etatBouton(true, DELAI_SOMMEIL_MS - 1500);
+  etatBouton(true, DELAI_SOMMEIL_MS - 1500 + APPUI_LONG_MS);
+  assert(etatMiseAJour(DELAI_SOMMEIL_MS));
+  assert(etatCourant().expression == EXPR_ENDORMI);
+  assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
+}
+
+static void test_reveil_sous_le_rappel_climat_sans_le_finir() {
+  const unsigned long S = DELAI_SOMMEIL_MS;
+  etatInit();  // Événement sans effet sur le Rappel
+  etatMiseAJour(S);
+  etatBouton(true, S + 1000);
+  etatBouton(true, S + 1000 + APPUI_LONG_MS);
+  assert(etatRecevoir(EV_MUSIC_STOP, nullptr, S + 2500));  // à redessiner
+  assert(etatCourant().expression == EXPR_CLIMAT);
+  assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
+
+  etatInit();  // game : ne finit jamais un Rappel
+  etatMiseAJour(S);
+  etatBouton(true, S + 1000);
+  etatBouton(true, S + 1000 + APPUI_LONG_MS);
+  assert(etatRecevoir(EV_GAME, "Jeu", S + 2500));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+
+  etatInit();  // coupure du Wi-Fi
+  etatMiseAJour(S);
+  etatBouton(true, S + 1000);
+  etatBouton(true, S + 1000 + APPUI_LONG_MS);
+  assert(etatMiseAJour(S + 2500, false));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+}
+
+static void test_reveil_sous_le_rappel_musique_gros_dodo_inchange() {
+  const unsigned long S = DELAI_SOMMEIL_MS;
+  etatInit();
+  etatMiseAJour(S);
+  etatBouton(true, S + 1000);
+  etatBouton(false, S + 1100);
+  etatRecevoir(EV_MUSIC_STOP, nullptr, S + 1200);
+  assert(etatCourant().expression == EXPR_ENDORMI);
+  assert(strcmp(etatCourant().texte, "Gros dodo temps") == 0);
+}
+
+static void test_rappel_climat_retour_a_jeu_et_a_endormi_a_la_fin_des_3s() {
+  etatInit();
+  etatRecevoir(EV_GAME, "Jeu", 0);
+  etatBouton(true, 1000);
+  etatBouton(true, 1000 + APPUI_LONG_MS);
+  const unsigned long FIN = 1000 + APPUI_LONG_MS + DUREE_RAPPEL_CLIMAT_MS;
+  assert(!etatMiseAJour(FIN - 1));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+  assert(etatMiseAJour(FIN));
+  assert(etatCourant().expression == EXPR_JEU);
+
+  etatInit();
+  etatMiseAJour(DELAI_SOMMEIL_MS);
+  etatBouton(true, DELAI_SOMMEIL_MS + 1000);
+  etatBouton(true, DELAI_SOMMEIL_MS + 1000 + APPUI_LONG_MS);
+  assert(!etatMiseAJour(DELAI_SOMMEIL_MS + FIN - 1));
+  assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
+  assert(etatMiseAJour(DELAI_SOMMEIL_MS + FIN));
+  assert(etatCourant().expression == EXPR_ENDORMI);
+  assert(etatCourant().texte[0] == '\0');
+}
+
+// ---- Mesure du Climat (ticket #88) ----
+
+// Appui long à partir de t : renvoie le texte du Rappel climat, puis relâche.
+static const char* texte_climat(unsigned long t) {
+  etatBouton(false, t);
+  etatBouton(true, t + 100);
+  etatBouton(true, t + 100 + APPUI_LONG_MS);
+  assert(etatCourant().expression == EXPR_CLIMAT || etatCourant().expression == EXPR_ENDORMI);
+  return etatCourant().texte;
+}
+
+static void test_climat_texte_arrondi_a_l_entier() {
+  etatInit();
+  etatMesure(22.4f, 44.6f, 0);
+  assert(strcmp(texte_climat(1000), "22\xF8" "C   45 %") == 0);
+  etatMesure(-0.4f, 100.0f, 5000);
+  assert(strcmp(texte_climat(6000), "0\xF8" "C   100 %") == 0);
+}
+
+static void test_climat_perdu_2_min_apres_la_derniere_mesure_puis_retrouve() {
+  etatInit();
+  etatMesure(22, 45, 1000);
+  // texte_climat(t) montre le Rappel climat à t + 100 + APPUI_LONG_MS
+  const unsigned long PERTE = 1000 + PERTE_CLIMAT_MS - 100 - APPUI_LONG_MS;
+  signe_de_vie(PERTE - 2000);
+  assert(strcmp(texte_climat(PERTE - 1), "22\xF8" "C   45 %") == 0);
+  etatInit();
+  etatMesure(22, 45, 1000);
+  signe_de_vie(PERTE - 2000);
+  assert(strcmp(texte_climat(PERTE), "pas de capteur") == 0);
+  etatMesure(23, 46, 1000 + PERTE_CLIMAT_MS + 5000);
+  assert(strcmp(texte_climat(1000 + PERTE_CLIMAT_MS + 6000), "23\xF8" "C   46 %") == 0);
+}
+
+static void test_mesure_n_est_pas_un_evenement() {
+  etatInit();
+  etatRecevoir(EV_GIT_PUSH, "main", 0);
+  etatBouton(true, 100);
+  etatMesure(22, 45, 200);
+  assert(etatCourant().expression == EXPR_SILENCE);  // le Rappel reste
+  assert(etatSonCourant() == SON_FANFARE);
+  assert(etatFrequence(200) == 523);                 // le Son continue
+  etatMesure(22, 45, DELAI_SOMMEIL_MS - 1);
+  etatMiseAJour(DELAI_SOMMEIL_MS);
+  assert(etatCourant().expression == EXPR_ENDORMI);  // Sommeil à l'heure
+  etatMesure(22, 45, DELAI_SOMMEIL_MS + 1000);
+  assert(!etatMiseAJour(DELAI_SOMMEIL_MS + 1001));
+  assert(etatCourant().expression == EXPR_ENDORMI);  // pas de réveil
+  assert(etatSonCourant() == SON_FANFARE);
+}
+
+static void test_lecture_climat_due_periodiquement() {
+  etatInit();
+  const unsigned long T = STABILISATION_CAPTEUR_MS;
+  assert(!etatLectureClimatDue(0));      // le capteur se stabilise après la mise sous tension
+  assert(!etatLectureClimatDue(T - 1));
+  assert(etatLectureClimatDue(T));
+  assert(!etatLectureClimatDue(T + 1));  // tentative comptée, réussie ou non
+  assert(!etatLectureClimatDue(T + PERIODE_LECTURE_CLIMAT_MS - 1));
+  assert(etatLectureClimatDue(T + PERIODE_LECTURE_CLIMAT_MS));
+}
+
+static void test_lecture_climat_repoussee_pendant_un_son() {
+  etatInit();
+  etatRecevoir(EV_GIT_PUSH, "main", 5000);
+  assert(!etatLectureClimatDue(5000));
+  assert(!etatLectureClimatDue(5000 + etatDureeSon(SON_FANFARE) - 1));
+  assert(etatLectureClimatDue(5000 + etatDureeSon(SON_FANFARE)));
+}
+
+// ---- Froid / chaud (ticket #89) ----
+
+// Classement après une mesure de cette température.
+static Temperature apres(float temperature) {
+  etatMesure(temperature, 45, 0);
+  return etatTemperature();
+}
+
+static void test_froid_de_18_a_20_degres() {
+  etatInit();
+  assert(etatTemperature() == TEMPERATURE_NORMALE);  // aucun Climat au démarrage
+  assert(apres(18.1f) == TEMPERATURE_NORMALE);
+  assert(apres(18) == TEMPERATURE_FROIDE);
+  assert(apres(19.9f) == TEMPERATURE_FROIDE);
+  assert(apres(20) == TEMPERATURE_NORMALE);
+  assert(apres(18.1f) == TEMPERATURE_NORMALE);
+}
+
+static void test_chaud_de_27_a_25_degres() {
+  etatInit();
+  assert(apres(26.9f) == TEMPERATURE_NORMALE);
+  assert(apres(27) == TEMPERATURE_CHAUDE);
+  assert(apres(25.1f) == TEMPERATURE_CHAUDE);
+  assert(apres(25) == TEMPERATURE_NORMALE);
+  assert(apres(26.9f) == TEMPERATURE_NORMALE);
+}
+
+static void test_temperature_d_un_extreme_a_l_autre() {
+  etatInit();
+  assert(apres(15) == TEMPERATURE_FROIDE);
+  assert(apres(30) == TEMPERATURE_CHAUDE);
+  assert(apres(15) == TEMPERATURE_FROIDE);
+}
+
+static void test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de_la() {
+  etatInit();
+  etatMesure(15, 45, 1000);
+  etatMiseAJour(1000 + PERTE_CLIMAT_MS - 1);
+  assert(etatTemperature() == TEMPERATURE_FROIDE);
+  etatMiseAJour(1000 + PERTE_CLIMAT_MS);
+  assert(etatTemperature() == TEMPERATURE_NORMALE);
+  etatMesure(19, 45, 1000 + PERTE_CLIMAT_MS + 5000);  // entre les deux seuils : ne redevient pas froide
+  assert(etatTemperature() == TEMPERATURE_NORMALE);
+}
+
+static void test_tremblement_de_temps_en_temps() {
+  const unsigned long C = PERIODE_TREMBLEMENT_MS;
+  assert(etatTremblement(0) == 0);
+  assert(etatTremblement(TREMBLEMENT_DEBUT_MS - 1) == 0);
+  int gauche = 0, droite = 0;
+  for (unsigned long t = TREMBLEMENT_DEBUT_MS; t < TREMBLEMENT_DEBUT_MS + DUREE_TREMBLEMENT_MS; t++) {
+    int dx = etatTremblement(t);
+    assert(dx == -1 || dx == 1);
+    assert(etatTremblement(t + C) != 0);  // recommence à chaque cycle
+    if (dx < 0) gauche++; else droite++;
+  }
+  assert(gauche > 0 && droite > 0);
+  assert(etatTremblement(TREMBLEMENT_DEBUT_MS + DUREE_TREMBLEMENT_MS) == 0);
+}
+
+// ---- Sec / humide (ticket #90) ----
+
+// Classement après une mesure de cette humidité.
+static Humidite apres_humidite(float humidite) {
+  etatMesure(22, humidite, 0);
+  return etatHumidite();
+}
+
+static void test_sec_de_30_a_35_pour_cent() {
+  etatInit();
+  assert(etatHumidite() == HUMIDITE_NORMALE);  // aucun Climat au démarrage
+  assert(apres_humidite(30.1f) == HUMIDITE_NORMALE);
+  assert(apres_humidite(30) == HUMIDITE_SECHE);
+  assert(apres_humidite(34.9f) == HUMIDITE_SECHE);
+  assert(apres_humidite(35) == HUMIDITE_NORMALE);
+  assert(apres_humidite(30.1f) == HUMIDITE_NORMALE);
+}
+
+static void test_humide_de_70_a_65_pour_cent() {
+  etatInit();
+  assert(apres_humidite(69.9f) == HUMIDITE_NORMALE);
+  assert(apres_humidite(70) == HUMIDITE_HUMIDE);
+  assert(apres_humidite(65.1f) == HUMIDITE_HUMIDE);
+  assert(apres_humidite(65) == HUMIDITE_NORMALE);
+  assert(apres_humidite(69.9f) == HUMIDITE_NORMALE);
+}
+
+static void test_humidite_d_un_extreme_a_l_autre() {
+  etatInit();
+  assert(apres_humidite(20) == HUMIDITE_SECHE);
+  assert(apres_humidite(80) == HUMIDITE_HUMIDE);
+  assert(apres_humidite(20) == HUMIDITE_SECHE);
+}
+
+static void test_cumuls_de_temperature_et_d_humidite() {
+  etatInit();
+  const struct { float temperature, humidite; Temperature t; Humidite h; } cas[] = {
+      {15, 20, TEMPERATURE_FROIDE, HUMIDITE_SECHE},
+      {15, 80, TEMPERATURE_FROIDE, HUMIDITE_HUMIDE},
+      {30, 20, TEMPERATURE_CHAUDE, HUMIDITE_SECHE},
+      {30, 80, TEMPERATURE_CHAUDE, HUMIDITE_HUMIDE},
+      {22, 80, TEMPERATURE_NORMALE, HUMIDITE_HUMIDE},  // chacune change sans l'autre
+      {30, 50, TEMPERATURE_CHAUDE, HUMIDITE_NORMALE},
+  };
+  for (auto& c : cas) {
+    etatMesure(c.temperature, c.humidite, 0);
+    assert(etatTemperature() == c.t && etatHumidite() == c.h);
+  }
+}
+
+static void test_humidite_normale_sans_climat_et_la_mesure_suivante_repart_de_la() {
+  etatInit();
+  etatMesure(22, 80, 1000);
+  etatMiseAJour(1000 + PERTE_CLIMAT_MS - 1);
+  assert(etatHumidite() == HUMIDITE_HUMIDE);
+  etatMiseAJour(1000 + PERTE_CLIMAT_MS);
+  assert(etatHumidite() == HUMIDITE_NORMALE);
+  etatMesure(22, 67, 1000 + PERTE_CLIMAT_MS + 5000);  // entre les deux seuils : ne redevient pas humide
+  assert(etatHumidite() == HUMIDITE_NORMALE);
+  etatMesure(22, 80, 1000 + PERTE_CLIMAT_MS + 10000);
+  etatInit();
+  assert(etatHumidite() == HUMIDITE_NORMALE);
+}
+
 int main() {
+  test_sec_de_30_a_35_pour_cent();
+  test_humide_de_70_a_65_pour_cent();
+  test_humidite_d_un_extreme_a_l_autre();
+  test_cumuls_de_temperature_et_d_humidite();
+  test_humidite_normale_sans_climat_et_la_mesure_suivante_repart_de_la();
+  test_tremblement_de_temps_en_temps();
+  test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de_la();
+  test_froid_de_18_a_20_degres();
+  test_chaud_de_27_a_25_degres();
+  test_temperature_d_un_extreme_a_l_autre();
+  test_lecture_climat_due_periodiquement();
+  test_lecture_climat_repoussee_pendant_un_son();
+  test_climat_texte_arrondi_a_l_entier();
+  test_climat_perdu_2_min_apres_la_derniere_mesure_puis_retrouve();
+  test_mesure_n_est_pas_un_evenement();
+  test_appui_long_rappel_climat_une_fois_pendant_3s();
+  test_reveil_sous_le_rappel_climat_sans_le_finir();
+  test_reveil_sous_le_rappel_musique_gros_dodo_inchange();
+  test_rappel_climat_retour_a_jeu_et_a_endormi_a_la_fin_des_3s();
+  test_appui_long_abandonne_par_relachement_et_bouton_tenu_au_demarrage();
+  test_appui_long_abandonne_par_un_autre_rappel_ou_un_evenement_visible();
+  test_appui_long_garde_malgre_un_evenement_sans_effet_visible();
+  test_rappel_climat_par_dessus_interpelle_puis_fini_par_un_evenement();
+  test_rappel_climat_pendant_le_sommeil_montre_endormi();
   test_video_reconnue_et_installe_expression_video();
   test_video_duree_identique_a_musique_pour_textes_longs();
   test_meme_video_apres_music_stop_pas_de_reaffichage();

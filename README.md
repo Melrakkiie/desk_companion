@@ -27,6 +27,24 @@ everyday, and **the Mascot**, Claude Code's pixel-art critter, for everything Cl
 | <img src="docs/screens/asleep.gif" width="260"> | <img src="docs/screens/volume.gif" width="260"> | |
 | **Asleep**: after 2 minutes with no event from any PC. Eyes closed, "z"s rising. The music button shows "Gros dodo temps". | **Volume**: turning the knob. Looks up at a speaker and a bar that fills with the volume; empty means muted. | |
 
+### Room temperature and humidity
+
+With the DHT11 plugged in, the Ball shows that it is cold or hot, and that the air is dry or humid,
+silently, when idle or asleep.
+
+| | |
+|:-:|:-:|
+| <img src="docs/screens/idle_cold.gif" width="260"> | <img src="docs/screens/idle_hot.gif" width="260"> |
+| **Cold**: wrapped in a scarf, shivering now and then. | **Hot**: a bead of sweat on its temple, mouth in an "o". |
+| <img src="docs/screens/asleep_cold.gif" width="260"> | <img src="docs/screens/asleep_hot.gif" width="260"> |
+| **Cold, asleep**: blanket up to the chin. | **Hot, asleep**: sweating in its sleep. |
+| <img src="docs/screens/idle_dry.gif" width="260"> | <img src="docs/screens/idle_humid.gif" width="260"> |
+| **Dry**: a glass of water with a straw, to its left. | **Humid**: a little cloud with a few drops, to its left. |
+| <img src="docs/screens/asleep_dry.gif" width="260"> | <img src="docs/screens/asleep_humid.gif" width="260"> |
+| **Dry, asleep**: the glass stays by its side. | **Humid, asleep**: the cloud too. |
+| <img src="docs/screens/asleep_cold_humid.gif" width="260"> | |
+| **Both at once**: temperature and humidity add up, here cold and humid, asleep. | |
+
 ### Claude Code
 
 | | | |
@@ -45,6 +63,12 @@ everyday, and **the Mascot**, Claude Code's pixel-art critter, for everything Cl
 - **Two buttons** show a quick reminder on top of the current screen, silently: the **music button**
   shows the current track or video (or *Silence*), the **Claude button** shows the most urgent session
   (waiting > working > done, or *No Claude*).
+- **Holding the music button** for about 1 s replaces that reminder with the room's temperature and
+  humidity ("22°C   45 %") for 3 s, or "pas de capteur" when the sensor hasn't answered for 2 min.
+- **Cold and hot**: the Ball is cold from 18 °C down until it gets back to 20 °C, and hot from 27 °C
+  up until it drops to 25 °C. It only changes how *Idle*, *Asleep* and the temperature reminder look.
+- **Dry and humid**: the air is dry from 30 % down until it gets back to 35 %, and humid from 70 % up
+  until it drops to 65 %. Like cold and hot, it only changes *Idle*, *Asleep* and the temperature reminder.
 - **The volume knob** sets the volume of every tune, from muted at one end to full at the other, even
   for a tune already playing. Turning it shows *Volume* on top of the current screen while it moves and
   for 2 s after; it doesn't wake the companion up.
@@ -66,12 +90,17 @@ The full domain vocabulary and rules live in [`GLOSSARY.md`](GLOSSARY.md) (Frenc
 | 10 kΩ potentiometer (volume) | ends → 3V3 and GND (never 5 V), wiper → GPIO 34 |
 | Music button | GPIO 27 ↔ GND (internal pull-up) |
 | Claude button | GPIO 26 ↔ GND (internal pull-up) |
+| DHT11 temperature/humidity sensor (optional, 3-pin module) | VCC → 3V3, data → GPIO 25, GND → GND |
+
+A bare 4-pin DHT11 also needs a resistor of about 10 kΩ between data and 3V3. Place the sensor a few
+centimetres away from the ESP32, which runs warm, and near an opening of the enclosure.
 
 `outils/scan_i2c` and `outils/test_affichage` help check the wiring and the screen.
 
 ## Firmware
 
-Requires the ESP32 Arduino core **3.x** and the libraries *Adafruit GFX*, *Adafruit SSD1306* and *ArduinoJson*.
+Requires the ESP32 Arduino core **3.x** and the libraries *Adafruit GFX*, *Adafruit SSD1306*, *DHT sensor library* (Adafruit), *Adafruit Unified Sensor*
+and *ArduinoJson*.
 
 ```sh
 cp compagnon/secrets.example.h compagnon/secrets.h   # then fill in your Wi-Fi SSID and password

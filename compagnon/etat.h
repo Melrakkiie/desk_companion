@@ -24,13 +24,35 @@ const unsigned long OUBLI_SESSION_MS = 12UL * 60 * 60 * 1000;
 // toutes les Sessions et son point de retour devient Endormi.
 const unsigned long DELAI_SOMMEIL_MS = 2UL * 60 * 1000;
 const unsigned long ANTI_REBOND_MS = 50;  // Bouton : changements de niveau ignorés après un changement accepté
+const unsigned long APPUI_LONG_MS = 1000;          // Bouton musique gardé enfoncé : Rappel climat
+const unsigned long DUREE_RAPPEL_CLIMAT_MS = 3000;
+const unsigned long PERIODE_LECTURE_CLIMAT_MS = 10000;
+const unsigned long STABILISATION_CAPTEUR_MS = 2000;  // le DHT11 n'est pas lu avant, depuis la mise sous tension
+// Climat : sans mesure valide pendant PERTE_CLIMAT_MS, il n'y en a plus.
+const unsigned long PERTE_CLIMAT_MS = 2UL * 60 * 1000;
+const float CORRECTION_TEMPERATURE_C = 0;  // ajoutée à chaque mesure (écart avec un vrai thermomètre)
+// Froid et chaud : un seuil de début et un seuil de fin (°C), pour que l'allure ne clignote pas.
+const float FROID_DEBUT_C = 18;
+const float FROID_FIN_C = 20;
+const float CHAUD_DEBUT_C = 27;
+const float CHAUD_FIN_C = 25;
+// Sec et humide : mêmes seuils de début et de fin, en % d'humidité (sans correction).
+const float SEC_DEBUT_PCT = 30;
+const float SEC_FIN_PCT = 35;
+const float HUMIDE_DEBUT_PCT = 70;
+const float HUMIDE_FIN_PCT = 65;
 const unsigned long PERIODE_ANIM_MS = 33;    // redessin périodique (~30 images/s)
 // Clignement du Repos : un par cycle, à un instant irrégulier du cycle.
 const unsigned long PERIODE_CLIGNEMENT_MS = 4000;
 const unsigned long DUREE_CLIGNEMENT_MS = 150;
 const unsigned long CLIGNEMENT_DEBUT_MIN_MS = 1000;    // début du clignement : entre 1000 ms
 const unsigned long CLIGNEMENT_DEBUT_PLAGE_MS = 2001;  // et 3000 ms (2001 valeurs possibles)
-const unsigned long PUSH_CYCLE_MS = 1000;         // git_push : une montée de la flèche
+// Froid au Repos : Boule tremble d'un pixel, un court instant par cycle.
+const unsigned long PERIODE_TREMBLEMENT_MS = 4000;
+const unsigned long TREMBLEMENT_DEBUT_MS = 2500;  // dans le cycle
+const unsigned long DUREE_TREMBLEMENT_MS = 800;
+const unsigned long PAS_TREMBLEMENT_MS = 66;      // change de côté
+const unsigned long PUSH_CYCLE_MS = 1000;        // git_push : une montée de la flèche
 const unsigned long NOTE_REBOND_PERIODE_MS = 250; // music : les notes changent de position
 
 // Mélodies des Sons : {fréquence Hz, durée ms}, fréquence 0 = silence.
@@ -95,7 +117,8 @@ enum Expression {
   EXPR_TRAVAILLE,   // Rappel Claude d'une Session qui travaille : jamais issue d'un Événement
   EXPR_ENDORMI,     // point de retour pendant le Sommeil : jamais issue d'un Événement
   EXPR_VIDEO,       // video : temporaire, sans Son, durée de l'Expression musique
-  EXPR_VOLUME       // Rappel volume : jamais issue d'un Événement
+  EXPR_VOLUME,      // Rappel volume : jamais issue d'un Événement
+  EXPR_CLIMAT       // Rappel climat éveillé, dessiné comme le Repos (endormi : EXPR_ENDORMI)
 };
 
 struct EtatCourant {
@@ -150,6 +173,7 @@ bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte = true);
 // Bouton : à appeler à chaque tour de loop() avec le niveau brut (vrai = enfoncé) et l'heure.
 // Anti-rebond et front d'appui sont ici. L'enfoncement montre un Rappel (musique du Morceau
 // courant ou vidéo de la Vidéo courante, sinon silence) ; un bouton maintenu ou qui rebondit n'en montre qu'un seul.
+// Gardé enfoncé APPUI_LONG_MS sans que ce Rappel soit interrompu : le Rappel climat le remplace.
 // Renvoie vrai si l'affichage change.
 bool etatBouton(bool enfonce, unsigned long maintenantMs);
 
@@ -170,6 +194,23 @@ bool etatPotentiometre(int lectureBrute, unsigned long maintenantMs);
 // Volume des Sons : 0 (muet) à 100 (plein), par pas de 10. Plein tant qu'aucune lecture n'a eu lieu.
 int etatVolume();
 
+// Vrai quand le capteur est à lire : à partir de STABILISATION_CAPTEUR_MS, puis toutes les
+// PERIODE_LECTURE_CLIMAT_MS, jamais pendant un Son (la lecture bloque la boucle).
+// Répondre vrai compte la tentative : ratée, on réessaie au tour suivant.
+bool etatLectureClimatDue(unsigned long maintenantMs);
+
+// Une mesure valide du Climat (°C, % d'humidité) ; une lecture ratée n'est pas transmise.
+// Ce n'est pas un Événement : ni réveil, ni Son, ni fin de Rappel.
+void etatMesure(float temperature, float humidite, unsigned long maintenantMs);
+
+// Classement de la température du Climat, lu par le dessin ; normale sans Climat.
+enum Temperature { TEMPERATURE_FROIDE, TEMPERATURE_NORMALE, TEMPERATURE_CHAUDE };
+Temperature etatTemperature();
+
+// Classement de l'humidité du Climat, indépendant de la température ; normale sans Climat.
+enum Humidite { HUMIDITE_SECHE, HUMIDITE_NORMALE, HUMIDITE_HUMIDE };
+Humidite etatHumidite();
+
 // Expression à afficher : le Rappel s'il y en a un, sinon l'Expression courante.
 const EtatCourant& etatCourant();
 
@@ -179,6 +220,9 @@ const EtatCourant& etatCourant();
 
 // Vrai si les yeux du Repos sont fermés à cet instant.
 bool etatYeuxFermes(unsigned long maintenantMs);
+
+// Décalage horizontal (-1, 0 ou 1 px) de Boule qui a froid, à cet instant.
+int etatTremblement(unsigned long maintenantMs);
 
 // git_push (ticket #9) : la flèche monte du bas au sommet de la Zone visage, en boucle.
 const int PUSH_FLECHE_HAUTEUR = 20;
