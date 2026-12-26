@@ -1835,8 +1835,26 @@ static void test_sec_de_30_a_35_pour_cent() {
   assert(apres_humidite(30.1f) == HUMIDITE_NORMALE);
 }
 
+static void test_humide_de_70_a_65_pour_cent() {
+  etatInit();
+  assert(apres_humidite(69.9f) == HUMIDITE_NORMALE);
+  assert(apres_humidite(70) == HUMIDITE_HUMIDE);
+  assert(apres_humidite(65.1f) == HUMIDITE_HUMIDE);
+  assert(apres_humidite(65) == HUMIDITE_NORMALE);
+  assert(apres_humidite(69.9f) == HUMIDITE_NORMALE);
+}
+
+static void test_humidite_d_un_extreme_a_l_autre() {
+  etatInit();
+  assert(apres_humidite(20) == HUMIDITE_SECHE);
+  assert(apres_humidite(80) == HUMIDITE_HUMIDE);
+  assert(apres_humidite(20) == HUMIDITE_SECHE);
+}
+
 int main() {
   test_sec_de_30_a_35_pour_cent();
+  test_humide_de_70_a_65_pour_cent();
+  test_humidite_d_un_extreme_a_l_autre();
   test_tremblement_de_temps_en_temps();
   test_temperature_normale_sans_climat_et_la_mesure_suivante_repart_de_la();
   test_froid_de_18_a_20_degres();

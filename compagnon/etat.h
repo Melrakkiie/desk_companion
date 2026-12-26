@@ -35,9 +35,11 @@ const float FROID_DEBUT_C = 18;
 const float FROID_FIN_C = 20;
 const float CHAUD_DEBUT_C = 27;
 const float CHAUD_FIN_C = 25;
-// Sec : mêmes seuils de début et de fin, en % d'humidité (sans correction).
+// Sec et humide : mêmes seuils de début et de fin, en % d'humidité (sans correction).
 const float SEC_DEBUT_PCT = 30;
 const float SEC_FIN_PCT = 35;
+const float HUMIDE_DEBUT_PCT = 70;
+const float HUMIDE_FIN_PCT = 65;
 const unsigned long PERIODE_ANIM_MS = 33;    // redessin périodique (~30 images/s)
 // Clignement du Repos : un par cycle, à un instant irrégulier du cycle.
 const unsigned long PERIODE_CLIGNEMENT_MS = 4000;

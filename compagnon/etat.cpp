@@ -57,7 +57,9 @@ Temperature etatTemperature() { return classeTemperature; }
 
 static void classerHumidite() {
   if (humiditeClimat <= SEC_DEBUT_PCT) classeHumidite = HUMIDITE_SECHE;
-  else if (classeHumidite == HUMIDITE_SECHE && humiditeClimat >= SEC_FIN_PCT)
+  else if (humiditeClimat >= HUMIDE_DEBUT_PCT) classeHumidite = HUMIDITE_HUMIDE;
+  else if ((classeHumidite == HUMIDITE_SECHE && humiditeClimat >= SEC_FIN_PCT) ||
+           (classeHumidite == HUMIDITE_HUMIDE && humiditeClimat <= HUMIDE_FIN_PCT))
     classeHumidite = HUMIDITE_NORMALE;
 }
 
