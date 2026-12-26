@@ -107,12 +107,48 @@ static void bouleGoutte(unsigned long maintenantMs) {
   ecran.drawPixel(77, y + 1, SSD1306_WHITE);
 }
 
+// Sec : verre d'eau et sa paille, à gauche de la Boule
+static void dessinerVerre() {
+  for (int d = 0; d < 2; d++) {
+    ecran.drawLine(8 + d, 38, 11 + d, 62, SSD1306_WHITE);
+    ecran.drawLine(27 - d, 38, 24 - d, 62, SSD1306_WHITE);
+  }
+  ecran.fillRect(11, 61, 14, 2, SSD1306_WHITE);
+  for (int y = 46; y < 60; y++) {
+    int m = (y - 38) / 8;
+    ecran.drawFastHLine(11 + m, y, 14 - 2 * m, SSD1306_WHITE);
+  }
+  for (int d = 0; d < 2; d++) ecran.drawLine(17 + d, 45, 22 + d, 28, SSD1306_WHITE);  // paille
+  ecran.fillRect(23, 27, 8, 2, SSD1306_WHITE);
+  for (int d = 0; d < 2; d++) ecran.drawLine(17 + d, 46, 14 + d, 57, SSD1306_BLACK);
+}
+
+// Humide : petit nuage à gauche de la Boule, trois gouttes qui tombent
+static void dessinerNuage(unsigned long maintenantMs) {
+  ecran.fillCircle(10, 32, 5, SSD1306_WHITE);
+  ecran.fillCircle(18, 28, 7, SSD1306_WHITE);
+  ecran.fillCircle(27, 31, 5, SSD1306_WHITE);
+  ecran.fillRoundRect(5, 31, 28, 7, 3, SSD1306_WHITE);
+  for (int i = 0; i < 3; i++) {
+    int y = 41 + (int)(((maintenantMs + i * 500) % 1500) / 100);
+    ecran.drawFastVLine(11 + i * 8, y, 4, SSD1306_WHITE);
+  }
+}
+
+// L'objet que montre l'humidité, au Repos et Endormi ; rien quand elle est normale.
+static void dessinerHumidite(unsigned long maintenantMs) {
+  Humidite humidite = etatHumidite();
+  if (humidite == HUMIDITE_SECHE) dessinerVerre();
+  if (humidite == HUMIDITE_HUMIDE) dessinerNuage(maintenantMs);
+}
+
 // Repos : la Boule sourit et cligne des yeux (ticket #6). Froid : écharpe et tremblement ;
 // chaud : bouche en « o » et goutte de sueur.
 static void dessinerRepos(const EtatCourant& e, unsigned long maintenantMs) {
   (void)e;
   Temperature temperature = etatTemperature();
   int dx = temperature == TEMPERATURE_FROIDE ? etatTremblement(maintenantMs) : 0;
+  dessinerHumidite(maintenantMs);
   bouleCorps(0, dx);
   bouleYeux(0, etatYeuxFermes(maintenantMs), 0, dx);
   if (temperature == TEMPERATURE_CHAUDE) {
@@ -131,6 +167,7 @@ static void dessinerEndormi(const EtatCourant& e, unsigned long maintenantMs) {
   Temperature temperature = etatTemperature();
   bool froid = temperature == TEMPERATURE_FROIDE;
   int dy = froid ? -4 : 0;
+  dessinerHumidite(maintenantMs);
   bouleCorps(0);
   if (froid) bouleCouverture();
   bouleYeux(dy, true);
