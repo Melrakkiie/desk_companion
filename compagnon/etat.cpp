@@ -38,31 +38,28 @@ static unsigned long mesureMs = 0;
 static Temperature classeTemperature = TEMPERATURE_NORMALE;
 static Humidite classeHumidite = HUMIDITE_NORMALE;
 
-static void oublierClimatSiPerime(unsigned long maintenantMs) {
-  if (!climatConnu || maintenantMs - mesureMs < PERTE_CLIMAT_MS) return;
+static void oublierClimat() {
   climatConnu = false;
   classeTemperature = TEMPERATURE_NORMALE;
   classeHumidite = HUMIDITE_NORMALE;
 }
 
+static void oublierClimatSiPerime(unsigned long maintenantMs) {
+  if (climatConnu && maintenantMs - mesureMs >= PERTE_CLIMAT_MS) oublierClimat();
+}
+
+// Classe est Temperature ou Humidite, dans l'ordre bas (0), normal (1), haut (2).
 // Entre le seuil de début et le seuil de fin, le classement précédent est gardé.
-static void classerTemperature() {
-  if (temperatureClimat <= FROID_DEBUT_C) classeTemperature = TEMPERATURE_FROIDE;
-  else if (temperatureClimat >= CHAUD_DEBUT_C) classeTemperature = TEMPERATURE_CHAUDE;
-  else if ((classeTemperature == TEMPERATURE_FROIDE && temperatureClimat >= FROID_FIN_C) ||
-           (classeTemperature == TEMPERATURE_CHAUDE && temperatureClimat <= CHAUD_FIN_C))
-    classeTemperature = TEMPERATURE_NORMALE;
+template <typename Classe>
+static Classe classer(float valeur, Classe precedent, float basDebut, float basFin, float hautDebut, float hautFin) {
+  const Classe BAS = (Classe)0, NORMAL = (Classe)1, HAUT = (Classe)2;
+  if (valeur <= basDebut) return BAS;
+  if (valeur >= hautDebut) return HAUT;
+  if ((precedent == BAS && valeur >= basFin) || (precedent == HAUT && valeur <= hautFin)) return NORMAL;
+  return precedent;
 }
 
 Temperature etatTemperature() { return classeTemperature; }
-
-static void classerHumidite() {
-  if (humiditeClimat <= SEC_DEBUT_PCT) classeHumidite = HUMIDITE_SECHE;
-  else if (humiditeClimat >= HUMIDE_DEBUT_PCT) classeHumidite = HUMIDITE_HUMIDE;
-  else if ((classeHumidite == HUMIDITE_SECHE && humiditeClimat >= SEC_FIN_PCT) ||
-           (classeHumidite == HUMIDITE_HUMIDE && humiditeClimat <= HUMIDE_FIN_PCT))
-    classeHumidite = HUMIDITE_NORMALE;
-}
 
 Humidite etatHumidite() { return classeHumidite; }
 
@@ -71,8 +68,10 @@ void etatMesure(float temperature, float humidite, unsigned long maintenantMs) {
   humiditeClimat = humidite;
   mesureMs = maintenantMs;
   climatConnu = true;
-  classerTemperature();
-  classerHumidite();
+  classeTemperature = classer(temperatureClimat, classeTemperature,
+                              FROID_DEBUT_C, FROID_FIN_C, CHAUD_DEBUT_C, CHAUD_FIN_C);
+  classeHumidite = classer(humiditeClimat, classeHumidite,
+                           SEC_DEBUT_PCT, SEC_FIN_PCT, HUMIDE_DEBUT_PCT, HUMIDE_FIN_PCT);
 }
 
 // Potentiomètre : lecture brute 0-4095, Volume par paliers de 10 (0 = muet, 100 = plein).
@@ -335,9 +334,7 @@ void etatInit(bool boutonMusiqueEnfonceAuDemarrage, bool boutonClaudeEnfonceAuDe
   sonCourant = SON_AUCUN;
   rappelActif = false;
   appuiLongPossible = false;
-  climatConnu = false;
-  classeTemperature = TEMPERATURE_NORMALE;
-  classeHumidite = HUMIDITE_NORMALE;
+  oublierClimat();
   lectureClimatTentee = false;
   lectureConnue = false;
   lectureEnPause = false;
