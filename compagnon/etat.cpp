@@ -1,4 +1,5 @@
 #include "etat.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,6 +11,8 @@ static EtatCourant etat;  // l'Expression courante, que le Rappel recouvre sans 
 // courant ou la Vidéo courante (voir GLOSSARY.md).
 static EtatCourant rappel;
 static bool rappelActif = false;
+// Le Rappel en cours est né d'un appui sur le Bouton musique qui peut encore devenir un appui long.
+static bool appuiLongPossible = false;
 static EtatCourant lecture;
 static bool lectureConnue = false;
 static bool lectureEnPause = false;  // connue mais plus courante (music_stop)
@@ -25,6 +28,23 @@ static void poserRappel(unsigned long maintenantMs) {
   rappel.temporaire = true;
   rappel.debutMs = maintenantMs;
   rappelActif = true;
+  appuiLongPossible = false;  // tout autre Rappel abandonne l'appui long
+}
+
+// Climat : la dernière mesure valide, température corrigée.
+static bool climatConnu = false;
+static float temperatureClimat = 0, humiditeClimat = 0;
+static unsigned long mesureMs = 0;
+
+static void oublierClimatSiPerime(unsigned long maintenantMs) {
+  if (climatConnu && maintenantMs - mesureMs >= PERTE_CLIMAT_MS) climatConnu = false;
+}
+
+void etatMesure(float temperature, float humidite, unsigned long maintenantMs) {
+  temperatureClimat = temperature + CORRECTION_TEMPERATURE_C;
+  humiditeClimat = humidite;
+  mesureMs = maintenantMs;
+  climatConnu = true;
 }
 
 // Potentiomètre : lecture brute 0-4095, Volume par paliers de 10 (0 = muet, 100 = plein).
@@ -213,6 +233,17 @@ unsigned int etatFrequence(unsigned long maintenantMs) {
   return etatFrequenceSon(sonCourant, maintenantMs - sonDebutMs);
 }
 
+static bool lectureClimatTentee = false;
+static unsigned long lectureClimatMs = 0;  // dernière tentative
+
+bool etatLectureClimatDue(unsigned long maintenantMs) {
+  if (lectureClimatTentee && maintenantMs - lectureClimatMs < PERIODE_LECTURE_CLIMAT_MS) return false;
+  if (sonCourant != SON_AUCUN && maintenantMs - sonDebutMs < etatDureeSon(sonCourant)) return false;
+  lectureClimatTentee = true;
+  lectureClimatMs = maintenantMs;
+  return true;
+}
+
 // Les deux lignes du Bandeau en CP437 : ligne 1 = texte jusqu'au premier '\n' ; ligne 2 = le texte
 // après ce '\n', sinon l'artiste. texte et artiste peuvent être nullptr.
 static void lignesBandeau(const char* texte, const char* artiste, char* l1, char* l2) {
@@ -275,6 +306,9 @@ void etatInit(bool boutonMusiqueEnfonceAuDemarrage, bool boutonClaudeEnfonceAuDe
   repos();
   sonCourant = SON_AUCUN;
   rappelActif = false;
+  appuiLongPossible = false;
+  climatConnu = false;
+  lectureClimatTentee = false;
   lectureConnue = false;
   lectureEnPause = false;
 jeuConnu = false;
@@ -444,6 +478,7 @@ bool etatRecevoir(TypeEvenement type, const char* texte, unsigned long maintenan
 
 bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte) {
   oublierSiPerime(maintenantMs);
+  oublierClimatSiPerime(maintenantMs);
   bool visible = false;
   // Sans Wi-Fi le Compagnon n'entend rien : pas de Sommeil, et le compte repart au retour du Wi-Fi.
   if (!wifiConnecte || !wifiPrecedent) dernierEvenementMs = maintenantMs;
@@ -468,6 +503,10 @@ bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte) {
       if (s.utilisee) oublierSession(s, maintenantMs);
     if (!etat.temporaire && etat.expression != EXPR_ENDORMI) retour(maintenantMs);  // une Expression temporaire finit sa durée
     if (etat.expression != expressionAvantSommeil) visible = !rappelActif;
+    if (rappelActif && rappel.expression == EXPR_CLIMAT) {  // Boule s'endort aussi sous le Rappel climat
+      rappel.expression = EXPR_ENDORMI;
+      visible = true;
+    }
   }
   if (rappelActif && maintenantMs - rappel.debutMs >= rappel.dureeMs) {
     rappelActif = false;
@@ -480,8 +519,27 @@ bool etatMiseAJour(unsigned long maintenantMs, bool wifiConnecte) {
   return visible;
 }
 
+static void poserRappelClimat(unsigned long maintenantMs) {
+  rappel.expression = endormi ? EXPR_ENDORMI : EXPR_CLIMAT;
+  oublierClimatSiPerime(maintenantMs);
+  if (climatConnu)  // 0xF8 = « ° » en CP437
+    snprintf(rappel.texte, sizeof(rappel.texte), "%ld\xF8" "C   %ld %%", lroundf(temperatureClimat),
+             lroundf(humiditeClimat));
+  else
+    etatVersCp437("pas de capteur", rappel.texte, TEXTE_MAX + 1);
+  rappel.ligne2[0] = '\0';
+  rappel.dureeMs = DUREE_RAPPEL_CLIMAT_MS;
+  poserRappel(maintenantMs);
+}
+
 bool etatBouton(bool enfonce, unsigned long maintenantMs) {
-  if (!frontAppui(boutonMusique, enfonce, maintenantMs)) return false;
+  if (!frontAppui(boutonMusique, enfonce, maintenantMs)) {
+    // Appui long : toujours enfoncé, et le Rappel de cet appui n'a été ni fini ni remplacé.
+    if (!appuiLongPossible || !rappelActif || !boutonMusique.enfonce ||
+        maintenantMs - boutonMusique.changementMs < APPUI_LONG_MS) return false;
+    poserRappelClimat(maintenantMs);
+    return true;
+  }
 
   oublierSiPerime(maintenantMs);
   if (lectureConnue && !lectureEnPause) {
@@ -493,6 +551,7 @@ bool etatBouton(bool enfonce, unsigned long maintenantMs) {
     rappel.dureeMs = DUREE_SILENCE_MS;
   }
   poserRappel(maintenantMs);
+  appuiLongPossible = true;
   return true;
 }
 

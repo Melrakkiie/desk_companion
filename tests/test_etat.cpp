@@ -1597,7 +1597,178 @@ static void test_video_compte_comme_nouvelle_du_pc_pour_le_sommeil() {
   assert(etatCourant().expression != EXPR_ENDORMI);
 }
 
+// ---- Appui long et Rappel climat (ticket #88) ----
+
+static void test_appui_long_rappel_climat_une_fois_pendant_3s() {
+  etatInit();
+  assert(etatBouton(true, 1000));  // appui : Rappel musique (ici silence), immédiatement
+  assert(etatCourant().expression == EXPR_SILENCE);
+  assert(!etatBouton(true, 1000 + APPUI_LONG_MS - 1));
+  assert(etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+  assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
+  assert(etatCourant().ligne2[0] == '\0');
+  assert(etatSonCourant() == SON_AUCUN);
+  assert(!etatBouton(true, 1000 + 2 * APPUI_LONG_MS));  // une seule fois par appui
+  assert(!etatMiseAJour(1000 + APPUI_LONG_MS + DUREE_RAPPEL_CLIMAT_MS - 1));
+  assert(etatMiseAJour(1000 + APPUI_LONG_MS + DUREE_RAPPEL_CLIMAT_MS));  // doigt toujours dessus
+  assert(etatCourant().expression == EXPR_REPOS);
+  assert(!etatBouton(true, 10000));
+}
+
+static void test_appui_long_abandonne_par_relachement_et_bouton_tenu_au_demarrage() {
+  etatInit();
+  etatBouton(true, 1000);
+  etatBouton(false, 1500);
+  assert(!etatBouton(false, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_SILENCE);
+
+  etatInit(true);
+  assert(!etatBouton(true, APPUI_LONG_MS * 3));
+  assert(etatCourant().expression == EXPR_REPOS);
+}
+
+static void test_appui_long_abandonne_par_un_autre_rappel_ou_un_evenement_visible() {
+  etatInit();
+  etatBouton(true, 1000);
+  etatBoutonClaude(true, 1200);
+  assert(!etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_SANS_CLAUDE);
+
+  etatInit();
+  etatPotentiometre(0, 0);
+  etatBouton(true, 1000);
+  etatPotentiometre(4095, 1200);
+  assert(!etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_VOLUME);
+
+  etatInit();
+  etatBouton(true, 1000);
+  etatRecevoir(EV_GIT_PUSH, "main", 1200);
+  assert(!etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_PUSH);
+}
+
+static void test_appui_long_garde_malgre_un_evenement_sans_effet_visible() {
+  etatInit();
+  etatBouton(true, 1000);
+  signe_de_vie(1200);
+  etatRecevoir(EV_GAME, "Jeu", 1300);  // change l'Expression sous le Rappel : rien de visible
+  assert(etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+}
+
+static void test_rappel_climat_par_dessus_interpelle_puis_fini_par_un_evenement() {
+  etatInit();
+  etatRecevoir(EV_CLAUDE_WAITING, "à toi", 0);
+  etatBouton(true, 1000);
+  assert(etatBouton(true, 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_CLIMAT);
+  etatMiseAJour(1000 + APPUI_LONG_MS + DUREE_RAPPEL_CLIMAT_MS);
+  assert(etatCourant().expression == EXPR_INTERPELLE);
+
+  etatBouton(false, 10000);
+  etatBouton(true, 11000);
+  etatBouton(true, 11000 + APPUI_LONG_MS);
+  assert(etatRecevoir(EV_GIT_PUSH, "main", 13000));
+  assert(etatCourant().expression == EXPR_PUSH);
+}
+
+static void test_rappel_climat_pendant_le_sommeil_montre_endormi() {
+  etatInit();
+  etatMiseAJour(DELAI_SOMMEIL_MS);
+  etatBouton(true, DELAI_SOMMEIL_MS + 1000);
+  assert(etatBouton(true, DELAI_SOMMEIL_MS + 1000 + APPUI_LONG_MS));
+  assert(etatCourant().expression == EXPR_ENDORMI);
+  assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
+
+  etatInit();  // le Sommeil arrive sous le Rappel climat
+  etatBouton(true, DELAI_SOMMEIL_MS - 1500);
+  etatBouton(true, DELAI_SOMMEIL_MS - 1500 + APPUI_LONG_MS);
+  assert(etatMiseAJour(DELAI_SOMMEIL_MS));
+  assert(etatCourant().expression == EXPR_ENDORMI);
+  assert(strcmp(etatCourant().texte, "pas de capteur") == 0);
+}
+
+// ---- Mesure du Climat (ticket #88) ----
+
+// Appui long à partir de t : renvoie le texte du Rappel climat, puis relâche.
+static const char* texte_climat(unsigned long t) {
+  etatBouton(false, t);
+  etatBouton(true, t + 100);
+  etatBouton(true, t + 100 + APPUI_LONG_MS);
+  assert(etatCourant().expression == EXPR_CLIMAT || etatCourant().expression == EXPR_ENDORMI);
+  return etatCourant().texte;
+}
+
+static void test_climat_texte_arrondi_a_l_entier() {
+  etatInit();
+  etatMesure(22.4f, 44.6f, 0);
+  assert(strcmp(texte_climat(1000), "22\xF8" "C   45 %") == 0);
+  etatMesure(-0.4f, 100.0f, 5000);
+  assert(strcmp(texte_climat(6000), "0\xF8" "C   100 %") == 0);
+}
+
+static void test_climat_perdu_2_min_apres_la_derniere_mesure_puis_retrouve() {
+  etatInit();
+  etatMesure(22, 45, 1000);
+  // texte_climat(t) montre le Rappel climat à t + 100 + APPUI_LONG_MS
+  const unsigned long PERTE = 1000 + PERTE_CLIMAT_MS - 100 - APPUI_LONG_MS;
+  signe_de_vie(PERTE - 2000);
+  assert(strcmp(texte_climat(PERTE - 1), "22\xF8" "C   45 %") == 0);
+  etatInit();
+  etatMesure(22, 45, 1000);
+  signe_de_vie(PERTE - 2000);
+  assert(strcmp(texte_climat(PERTE), "pas de capteur") == 0);
+  etatMesure(23, 46, 1000 + PERTE_CLIMAT_MS + 5000);
+  assert(strcmp(texte_climat(1000 + PERTE_CLIMAT_MS + 6000), "23\xF8" "C   46 %") == 0);
+}
+
+static void test_mesure_n_est_pas_un_evenement() {
+  etatInit();
+  etatRecevoir(EV_GIT_PUSH, "main", 0);
+  etatBouton(true, 100);
+  etatMesure(22, 45, 200);
+  assert(etatCourant().expression == EXPR_SILENCE);  // le Rappel reste
+  assert(etatSonCourant() == SON_FANFARE);
+  assert(etatFrequence(200) == 523);                 // le Son continue
+  etatMesure(22, 45, DELAI_SOMMEIL_MS - 1);
+  etatMiseAJour(DELAI_SOMMEIL_MS);
+  assert(etatCourant().expression == EXPR_ENDORMI);  // Sommeil à l'heure
+  etatMesure(22, 45, DELAI_SOMMEIL_MS + 1000);
+  assert(!etatMiseAJour(DELAI_SOMMEIL_MS + 1001));
+  assert(etatCourant().expression == EXPR_ENDORMI);  // pas de réveil
+  assert(etatSonCourant() == SON_FANFARE);
+}
+
+static void test_lecture_climat_due_toutes_les_30s() {
+  etatInit();
+  assert(etatLectureClimatDue(10));   // dès le démarrage
+  assert(!etatLectureClimatDue(11));  // tentative comptée, réussie ou non
+  assert(!etatLectureClimatDue(10 + PERIODE_LECTURE_CLIMAT_MS - 1));
+  assert(etatLectureClimatDue(10 + PERIODE_LECTURE_CLIMAT_MS));
+}
+
+static void test_lecture_climat_repoussee_pendant_un_son() {
+  etatInit();
+  etatRecevoir(EV_GIT_PUSH, "main", 1000);
+  assert(!etatLectureClimatDue(1000));
+  assert(!etatLectureClimatDue(1000 + etatDureeSon(SON_FANFARE) - 1));
+  assert(etatLectureClimatDue(1000 + etatDureeSon(SON_FANFARE)));
+}
+
 int main() {
+  test_lecture_climat_due_toutes_les_30s();
+  test_lecture_climat_repoussee_pendant_un_son();
+  test_climat_texte_arrondi_a_l_entier();
+  test_climat_perdu_2_min_apres_la_derniere_mesure_puis_retrouve();
+  test_mesure_n_est_pas_un_evenement();
+  test_appui_long_rappel_climat_une_fois_pendant_3s();
+  test_appui_long_abandonne_par_relachement_et_bouton_tenu_au_demarrage();
+  test_appui_long_abandonne_par_un_autre_rappel_ou_un_evenement_visible();
+  test_appui_long_garde_malgre_un_evenement_sans_effet_visible();
+  test_rappel_climat_par_dessus_interpelle_puis_fini_par_un_evenement();
+  test_rappel_climat_pendant_le_sommeil_montre_endormi();
   test_video_reconnue_et_installe_expression_video();
   test_video_duree_identique_a_musique_pour_textes_longs();
   test_meme_video_apres_music_stop_pas_de_reaffichage();

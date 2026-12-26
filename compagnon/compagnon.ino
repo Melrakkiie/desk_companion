@@ -5,6 +5,9 @@
 #include "etat.h"
 #include "expressions.h"
 #include "reseau.h"
+#include <DHT.h>
+
+static DHT dht(25, DHT11);  // données du DHT11 sur GPIO 25
 
 const int BROCHE_BOUTON = 27;  // entre D27 et GND, lu en INPUT_PULLUP (enfoncé = niveau bas)
 
@@ -45,6 +48,7 @@ void setup() {
   etatInit(digitalRead(BROCHE_BOUTON) == LOW, digitalRead(BROCHE_BOUTON_CLAUDE) == LOW);
   etatPotentiometre(lirePotentiometre(), millis());  // la position au démarrage fixe le Volume
   buzzerInit();
+  dht.begin();
   reseauInit();
   apiInit();
   dernierEtatWifi = !reseauConnecte();  // force un premier affichage
@@ -58,6 +62,10 @@ void loop() {
   aRedessiner |= etatBoutonClaude(digitalRead(BROCHE_BOUTON_CLAUDE) == LOW, millis());
   aRedessiner |= etatPotentiometre(lirePotentiometre(), millis());
   buzzerJouer(etatFrequence(millis()), etatVolume());  // Son courant au Volume courant, sans bloquer la boucle
+  if (etatLectureClimatDue(millis())) {  // bloque ~20 ms
+    float temperature = dht.readTemperature(), humidite = dht.readHumidity();
+    if (!isnan(temperature) && !isnan(humidite)) etatMesure(temperature, humidite, millis());
+  }
 
   bool connecte = reseauConnecte();
   if (connecte != dernierEtatWifi) {
